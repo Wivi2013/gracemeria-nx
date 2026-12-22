@@ -36,4 +36,5 @@ if [ ! -f "$build/wasm/build.ninja" ]; then
     -DLLVM_ENABLE_CRASH_OVERRIDES=OFF -DLLVM_BUILD_TOOLS=OFF -DCLANG_BUILD_TOOLS=ON \
     -DDIRECTX_HEADER_INCLUDE_DIR="${DIRECTX_HEADERS:-$source/external/DirectX-Headers/include}"
 fi
-ninja -C "$build/wasm" -j "$jobs" ${NINJA_ARGS:-} dxcompiler
+# DXC does not declare the last three as dependencies of the static library.
+ninja -C "$build/wasm" -j "$jobs" ${NINJA_ARGS:-} dxcompiler LLVMDxilCompression LLVMDxilPIXPasses LLVMPassPrinters
