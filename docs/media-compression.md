@@ -291,7 +291,7 @@ encoder.encode(frame, { keyFrame: shown % 120 === 0 });
   ffmpeg picture for picture), `wasm/wmv3`, `wasm/vc1` (`--enable-decoder=vc1`) and `wasm/bink` (`binkvideo`,
   byte-exact against native ffmpeg).
 - A browser without an H.265 encoder keeps the original movies.
-- Test pages in Chrome or Edge. The Claude app's built-in Chromium has the H.265 encoder but refuses nested workers,
+- Test pages in Chrome or Edge. An app's built-in Chromium can have the H.265 encoder but refuse nested workers,
   so the pack worker pool never starts there (vivapinata-nx).
 
 **On a PC (ffmpeg):**
@@ -866,7 +866,7 @@ proven hook instead, which applied unchanged.
 15. **FFmpeg's ADX decode is not the game's** (the + 1 in the scale): decode as the game does, and make the Opus from
     that.
 16. **The PC has no libopus** unless `libopus-0.dll` is beside it: silent Opus sounds there are expected.
-17. **The Claude app's built-in browser refuses nested workers:** test the pages in Chrome or Edge.
+17. **An app's built-in browser can refuse nested workers:** test the pages in Chrome or Edge.
 18. **A full scan reads every stand-in's header** (tens of seconds on the console). With culdcept-nx's two-size VFS
     index, or the base's since port 264, only the first start after an install scans (section 3).
 19. **Sizes:** say whether MB or MiB. SA2's "1,222 MB" zip was 1,166 MiB.

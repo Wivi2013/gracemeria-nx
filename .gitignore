@@ -56,8 +56,6 @@ pgo-inplace/*
 # The base project's icons are another game's cover art, and nothing in the Switch build uses them
 /app/icon/
 /tools/switch/icon/
-# Working notes
-/docs/superpowers/
 # Made by playing the game: which code ran, and which shader variants were drawn. The release builder reads them here.
 /pgo-inplace/
 /tools/payload/deko3d_variants_prepare.txt
