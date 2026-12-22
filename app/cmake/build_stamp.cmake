@@ -1,0 +1,18 @@
+execute_process(COMMAND git -C "${ROOT}" rev-parse --short=10 HEAD
+                OUTPUT_VARIABLE _commit OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _r1)
+if(NOT _r1 EQUAL 0 OR _commit STREQUAL "")
+    set(_commit "no-git")
+endif()
+execute_process(COMMAND git -C "${ROOT}" status --porcelain --untracked-files=no
+                OUTPUT_VARIABLE _dirty OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT _dirty STREQUAL "")
+    string(APPEND _commit "+changes")
+endif()
+set(_text "#define RENUT_BUILD_STAMP \"${NAME} ${KIND} build ${_commit}\"\n")
+set(_old "")
+if(EXISTS "${OUT}")
+    file(READ "${OUT}" _old)
+endif()
+if(NOT _old STREQUAL _text)
+    file(WRITE "${OUT}" "${_text}")
+endif()

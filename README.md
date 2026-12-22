@@ -1,6 +1,6 @@
 <h1 align=center>Ace Combat 6: Fires of Liberation - Native NX Port</h1>
 
-Native port of the 2007's installment on the Ace Combat series: **Ace Combat 6: Fires of Liberation from Xbox 360**.
+Native port of the 2007 installment of the Ace Combat series: **Ace Combat 6: Fires of Liberation from Xbox 360**.
 
 There is no emulation here. None, zilch, nada. It is pure PowerPC code translated to C++ using [ReXGlue](https://github.com/rexglue/rexglue-sdk), and recompiled by me. This port runs on Deko3D with shaders 
 recompiled to run specifically on the Switch. This port has DLC support and runs on any Switch console without any kind of overclocking.
@@ -13,19 +13,17 @@ recompiled to run specifically on the Switch. This port has DLC support and runs
 > [!NOTE]
 > The only version supported is the Ace Combat 6 USA disc in .iso format.
 
-1: Open the [installer page]() made specifically for this port.
+1: Open the [installer page](https://wivi2013.github.io/gracemeria-nx/) made specifically for this port, in Chrome or Edge on a computer.
 
 2: Drop your legal dump of Ace Combat 6 on the page, or click the box to pick it.
 
-  2.1: The page shows your disc's media ID. Attach the Title Update 2 package for that media ID (`TU_12K2212_000001C000000.00000000000GB` for the USA disc, found in `Content/0000000000000000/45410822/000B0000/` on your Xbox 360).
+  2.1: The page shows your disc's media ID. Attach the Title Update 2 package for that media ID (`TU_174Q1UH_0000010000000.00000000000G8` for the USA disc, found in `Content/0000000000000000/4E4D07D1/000B0000/` on your Xbox 360).
 
-  2.2: Optional: attach your DLC packages too, and the installer copies them to the `DLC` folder.
+3: Press `Start building` then let the browser do its thing. It builds the port from your own files, right there on your computer: nothing gets uploaded. It takes about 8 minutes on a fast computer (32 GB of RAM recommended, it uses around 10 GB). Keep the tab open.
 
-  2.3: Optional: add a nice icon for your game from SteamGridDB to make it look nice on your home page.
+  3.1: When it is done, press `Save as zip`.
 
-3: Press `Save as ZIP` then let the the browser do its thing. It will then download the recompiled game with everything you need for the port to run on your Switch.
-  
-  3.1: You can alternatively plug your console's SD card or console itself (in Hekate UMS mode), select `Write to SD card` and then select your SD card's root folder. You can skip next step if you done that.
+  3.2: You can alternatively plug your console's SD card or console itself (in Hekate UMS mode), select `Write to SD card` and then select your SD card's root folder. You can skip next step if you done that.
 
 4: Extract the contents of the .zip and move them to the root of your Switch's SD card.
 
@@ -37,20 +35,13 @@ The game folder should look like this at the end
 
 ```text
 /switch/gracemeria-nx/
-      DLC/                          (your DLC packages)
+      dlc/                          (your DLC packages)
       game_root/                    (the game itself)
-          Movies/                   (in-game cutscenes)
-          NFS/                      (Game assets)
-          default.xex               (360 executable)
-      shaders/
-          nfsps_shaders.nfsp        (pre-decompiled shading data)
-      tu/                           (your Title Update 2, extracted by the installer)
+      shaders/                      (the game's shaders, translated for the Switch)
+      update/                       (your Title Update 2, extracted by the installer)
           default.xexp
-          50BOOST.BIN
-          NAMES.HOO
-          ZDIR.BIN
-      nfsps.nro                     (the executable)
-      nfsps.toml                    (game settings/debug options)
+      ac6.nro                       (the executable)
+      ac6.toml                      (game settings/debug options)
 ```
 
 # In-game Quick Settings menu
@@ -58,43 +49,63 @@ The game folder should look like this at the end
 This port comes with a built-in quick settings menu that allows the customization of some gameplay features and accessibility settings.
 
 ### How to access:
-Press L and + at the same time to open the menu. It will open the following menu:
+Press L and + at the same time to open the menu. It has the following pages:
 
-<div align="center">
-
-</div>
+| Page | Settings |
+| --- | --- |
+| General | Language, frame rate cap, rumble and its intensity, Xbox button layout |
+| Graphics | Resolution, dynamic resolution, brightness, anti-aliasing |
+| Menu | Menu style, background opacity, the buttons that open it, FPS counter |
+| Achievements | The ones you unlocked |
 
 These settings are changed at the time you apply and get saved on the configuration file. So every time you open the game, it will be configured just as it was last time you played.
 
 # DLC Support
 
-This port has support for all DLCs that are available for the 360 version of the game. You need to put your legally owned and dumped files inside `sdmc/switch/gracemeria-nx/dlc`
-The game automatically detects the DLCs installed in that folder apply for them to be used in the next time you boot the game.
+This port has support for all DLCs that are available for the 360 version of the game. You need to put your legally owned and dumped files inside `sdmc:/switch/gracemeria-nx/dlc`
+The game automatically detects the DLCs installed in that folder and installs them the next time you boot it.
 
-Here you will learn what all DLCs that are available and their file name, which is handy to identify them:
+These are the packages the port was tested with and their file names, which is handy to identify them:
 ```text
-
+F8AD95FDA9CD0DCEF11A3AD25297B062EA24640D4E   ACE OF ACES MISSION 01
+C425335B83D11E0C696F888F363AF6D9BAAD47BA4E   ACE OF ACES MISSION 02
+153577472987769B59AE7CF4791DB44F31D04C5C4E   ACE OF ACES MISSION 03
+86512B783AC78A6D058A52182A4B3FA0FE5D5F734E   ACE OF ACES MISSION 04
+00632739DB72A0459E8380C4047E4F7C6AFB884F4E   ACE OF ACES MISSION 09
+D1264DDFCB6D51347FE5CFDE3D1D8CDDB9544C414E   AIRCRAFT DATA PACK 01
+F97357BA8B1EB09E038A7EC327509A12F366789B4E   AIRCRAFT DATA PACK 02
+DD74D7C5AD5345499F5582FF7B2E678747E64E674E   AIRCRAFT DATA PACK 03
+82861DFF1E252C47EE0781A1318CF887E24CBA874E   AIRCRAFT DATA PACK 04
+4BE85338F6CB5C7D5B638B8073259A9F32E096514E   AIRCRAFT DATA PACK 05
+030F73D158A33F2329F8EF1249C4DB46507B84A94E   AIRCRAFT DATA PACK 06
+272623DE7819948A05E9CB19222169592EF05AFC4E   AIRCRAFT DATA PACK 07
+55BF4972362CE3DF871DA17AE3494F62B8CCFEEE4E   AIRCRAFT DATA PACK 08
+874E20BCD6B5A2FAFC1EA424F7D28A8D30D44A7B4E   AIRCRAFT DATA PACK 09
+4CC38F3EA73C6507E81800BECBE9F8BEA65EC4D24E   AIRCRAFT DATA PACK 10
+680652E8FA7C8AB5C5C2164D4201CF0E8BDBB50F4E   BATTLE ROYALE DL 1
+55B2800413D66D3473653FC4BA3CD146089C4FC54E   CO-OP BATTLE DL 1
+4752DC0D1A72202B87C35F40081ECAEE09240BD74E   CO-OP BATTLE DL 2
+63B673C8BF70DA0280EDEE8D879B5A5E23ADEF394E   SIEGE BATTLE DL 1
+CC4ECCB6039A43EAC2CFDA91E25459B8107B5C3C4E   TEAM BATTLE DL 1
 ```
 ## Performance
 
-This port is design around stock Dev OC, which is `1244/460/1331`. You don't need to change any settings in sys-clk or Horizon OC since it already asks for those frequencies when it boots up.
+This port is designed around stock Dev OC, which is `1224/460/1331`. You don't need to change any settings in sys-clk or Horizon OC since it already asks for the CPU and GPU frequencies when it boots up. It never touches the memory clock.
 
 ### Expected framerate and performance in each part of the game
 
 <div align="center">
 
-`These numbers where taken while using the console at 1224/460/1331`
+`These numbers were taken while using the console at 1224/460/1331`
 
 | Scenario | Framerate |
 | --- | --- |
-|  |  |
-|  |  |
+| First mission | 30 FPS |
 | Movie cut-scenes | 30 FPS |
 | Rendered cut-scenes| 30 FPS |
 | Menus | 60 FPS |
-| Race day menu | 28~30 FPS |
-| Garage | 30 FPS |
- 
+| Briefing and hangar | 60 FPS |
+
 </div>
 60 FPS is achievable with overclock! Read the next section to learn more about it
 
@@ -143,7 +154,7 @@ able to reach higher frequencies without hitting the limits.
 
 # Building yourself
 
-WIP
+The installer page is the easy way. The whole source is here if you want to work on it: `app/` is the port, `sdk/` the ReXGlue SDK with its Switch layer, `tools/payload/` packs the prebuilt parts of a release, `tools/toolchain/` builds the compiler that runs in your browser, and `installer/` is the page. The build scripts still have my own folders in them. [docs/building.md](docs/building.md) comes from the base and explains the rest.
 
 ## Credits:
 
@@ -153,10 +164,16 @@ WIP
 
 The entire [Horizon OC dev team and discord server](https://github.com/Horizon-OC/Horizon-OC) for helping me through the whole process.
 
-[ChanseyIsTheBest](https://github.com/ChanseyIsTheBest) for technical documentation with "Ultimate-Base".
+[ChanseyIsTheBest](https://github.com/ChanseyIsTheBest) for [renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base), which this port is built on, and its technical documentation.
+
+[Tom Clay](https://github.com/rexglue/rexglue-sdk) and the [Xenia](https://xenia.jp) team for the ReXGlue SDK, [masterspike52](https://github.com/masterspike52/reNut) for reNut's renderer and [StevensND](https://github.com/StevensND/nfsmw-nx) for the Switch layer.
+
+Everything else this port uses is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Legal
 
 No affiliation with Bandai Namco or Nintendo. "Ace Combat" and "Ace Combat 6: Fires of Liberation" are trademarks of Bandai Namco.
 This repository contains no assets or program code from the original game. Users must provide their own legally obtained copy. 
 Running homebrew requires custom firmware, which is against Nintendo's TOS. Doing so risks a ban on your console. You have been warned.
+
+The source code is under the GPL-3.0 ([LICENSE](LICENSE)). The SDK keeps its BSD-3-Clause license.

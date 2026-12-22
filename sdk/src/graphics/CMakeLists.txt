@@ -1,0 +1,147 @@
+set(REXGPU_XENOS_SOURCES
+    plugin_main.cpp
+
+    flags.cpp
+    register_file.cpp
+    registers.cpp
+    pipeline/shader/shader.cpp
+    format/ucode.cpp
+    sampler_info.cpp
+
+    graphics_system.cpp
+    command_processor.cpp
+    util/draw_extent_estimator.cpp
+    util/draw.cpp
+    packet_disassembler.cpp
+    primitive_processor.cpp
+    pipeline/render_target/cache.cpp
+    shared_memory.cpp
+    pipeline/texture/cache.cpp
+    pipeline/shader/interpreter.cpp
+    pipeline/shader/translator.cpp
+    pipeline/shader/translator_disasm.cpp
+)
+
+set(REXGPU_XENOS_SPIRV_SOURCES
+    pipeline/shader/spirv_builder.cpp
+    pipeline/shader/spirv.cpp
+    pipeline/shader/spirv_translator.cpp
+    pipeline/shader/spirv_translator_alu.cpp
+    pipeline/shader/spirv_translator_fetch.cpp
+    pipeline/shader/spirv_translator_memexport.cpp
+    pipeline/shader/spirv_translator_rb.cpp
+)
+
+set(REXGPU_XENOS_VULKAN_SOURCES
+    vulkan/graphics_system.cpp
+    vulkan/deferred_command_buffer.cpp
+    vulkan/command_processor.cpp
+    vulkan/pipeline_cache.cpp
+    vulkan/primitive_processor.cpp
+    vulkan/render_target_cache.cpp
+    vulkan/shader.cpp
+    vulkan/shared_memory.cpp
+    vulkan/texture_cache.cpp
+)
+
+if(REXGLUE_USE_D3D12)
+    set(REXGPU_XENOS_DXBC_THIRDPARTY_SOURCES
+        ${REXGLUE_ROOT}/thirdparty/dxbc/DXBCChecksum.cpp
+    )
+
+    set(REXGPU_XENOS_DXBC_SOURCES
+        pipeline/shader/dxbc.cpp
+        pipeline/shader/dxbc_translator.cpp
+        pipeline/shader/dxbc_translator_alu.cpp
+        pipeline/shader/dxbc_translator_fetch.cpp
+        pipeline/shader/dxbc_translator_memexport.cpp
+        pipeline/shader/dxbc_translator_om.cpp
+    )
+
+    set(REXGPU_XENOS_D3D12_SOURCES
+        d3d12/graphics_system.cpp
+        d3d12/command_processor.cpp
+        d3d12/primitive_processor.cpp
+        d3d12/render_target_cache.cpp
+        d3d12/shader.cpp
+        d3d12/shared_memory.cpp
+        d3d12/texture_cache.cpp
+        d3d12/deferred_command_list.cpp
+        d3d12/pipeline_cache.cpp
+    )
+endif()
+
+if(REXGLUE_USE_VULKAN)
+    list(APPEND REXGPU_XENOS_SOURCES ${REXGPU_XENOS_SPIRV_SOURCES} ${REXGPU_XENOS_VULKAN_SOURCES})
+endif()
+
+if(REXGLUE_USE_D3D12)
+    list(APPEND REXGPU_XENOS_SOURCES
+        ${REXGPU_XENOS_DXBC_THIRDPARTY_SOURCES}
+        ${REXGPU_XENOS_DXBC_SOURCES}
+        ${REXGPU_XENOS_D3D12_SOURCES})
+endif()
+
+if(REXGLUE_PLATFORM_SWITCH)
+    add_library(rexgpu-xenos STATIC ${REXGPU_XENOS_SOURCES})
+else()
+    add_library(rexgpu-xenos SHARED ${REXGPU_XENOS_SOURCES})
+endif()
+add_library(rex::gpu-xenos ALIAS rexgpu-xenos)
+
+set_target_properties(rexgpu-xenos PROPERTIES
+    EXPORT_NAME gpu-xenos
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+)
+
+target_include_directories(rexgpu-xenos PRIVATE
+    ${REXGLUE_ROOT}/thirdparty/renderdoc
+    ${REXGLUE_ROOT}
+)
+
+target_compile_options(rexgpu-xenos PRIVATE -Wno-unused-variable)
+
+rex_target_pch(rexgpu-xenos
+    <mutex>
+    <unordered_map>
+    <rex/math.h>
+    <rex/memory.h>
+    <rex/thread/mutex.h>
+    <rex/system/xmemory.h>
+    <rex/graphics/xenos.h>
+    <rex/graphics/registers.h>
+    <rex/graphics/format/ucode.h>
+    <rex/graphics/pipeline/shader/shader.h>
+)
+
+if(REXGPU_XENOS_DXBC_THIRDPARTY_SOURCES)
+    set_source_files_properties(${REXGPU_XENOS_DXBC_THIRDPARTY_SOURCES}
+        PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+endif()
+
+target_link_libraries(rexgpu-xenos PRIVATE
+    rexruntime
+    xxHash::xxhash
+)
+
+if(REXGLUE_USE_VULKAN)
+    target_link_libraries(rexgpu-xenos PRIVATE
+        Vulkan::Headers
+        glslang::SPIRV
+        GPUOpen::VulkanMemoryAllocator
+        glslang
+        MachineIndependent
+        GenericCodeGen
+        OSDependent
+        OGLCompiler
+    )
+endif()
+
+if(REXGLUE_USE_D3D12)
+    target_link_libraries(rexgpu-xenos PRIVATE
+        d3d12
+        dxgi
+        dxguid
+    )
+endif()

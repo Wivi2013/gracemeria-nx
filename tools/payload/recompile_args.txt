@@ -1,0 +1,6 @@
+codegen
+--ignore-stamp
+renut_manifest.toml
+# cwd: app/ ($XEX = assets/default.xex, $XEXP = assets/default.xexp, $CONFIG = renut_config.toml + config/, $OUT = generated/)
+# env: REXGLUE_DUMP_IMAGE=$OUT/../../out/renut_image.bin (read by tools/post_codegen.py --image passes)
+# input also: generated/codegen.partition.json (function -> shard; ships in the payload so shards match)

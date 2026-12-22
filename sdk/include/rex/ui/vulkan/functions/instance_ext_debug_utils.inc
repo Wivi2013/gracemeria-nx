@@ -1,0 +1,3 @@
+XE_UI_VULKAN_FUNCTION(vkCreateDebugUtilsMessengerEXT)
+XE_UI_VULKAN_FUNCTION(vkDestroyDebugUtilsMessengerEXT)
+XE_UI_VULKAN_FUNCTION(vkSetDebugUtilsObjectNameEXT)

@@ -1,0 +1,23 @@
+# gracemeria-nx (Ace Combat 6, title update 2, XDK 2.0.6132 D3D9LTCG): Direct3D functions identified by reading, 2026-12-15.
+# <name> <address>  # evidence. None is bound before its registers are compared with the hook's signature.
+Direct3D_CreateDevice 821E7680  # allocates 0x5800, zeroes 0x5780, calls XenonGpu_Initialize; reads r4 r6 r7 r8
+D3DDevice_SetRingBufferParameters 821E7090  # the VdInitializeRingBuffer caller
+D3D_InitializePresentationParameters 821F1890  # VdQueryVideoMode; CreateTexture, CreateSurface, SetRenderTarget
+D3D_InitializeApiState 821F0040  # 154 instructions, as both neighbours
+D3D_XenonGpu_Initialize 821F2158  # 116 instructions; -1 at +11816, then KickOff
+D3DDevice_Swap 821F0E90  # the only VdSwap caller; r3 r4 r5
+D3DDevice_Resolve 821E3698  # 916 instructions; r3-r10 and f1
+D3DDevice_BeginTiling 821E5110  # tile rectangles to +12740; r3-r7 r9 f1 (296 instructions, BeginVertices' size by chance)
+D3DDevice_EndTiling 821E55B0  # reads the rectangles at +12744; calls Resolve
+D3DDevice_SetPredication 821E4FA0  # 91 instructions; mask at +12708
+D3DDevice_BeginVertices 821DF528  # called by DrawVerticesUP only
+D3DDevice_DrawVerticesUP 821DF9B0  # primitive type 13 and stride 20 are constants inside; r3 device, r5 count, r6 data
+D3DDevice_SetShaderGPRAllocation 821DF440  # 64/64 default; GPR word at +10920; r3 r5 r6
+D3DDevice_CreateSurface 821E19A8  # allocates the 48-byte header, fills it through 821E1620; r3-r7
+D3DResource_Destroy 821E44E8  # called by D3DResource_Release; switch on the resource type
+D3D_LockResource 821E46E8  # called by the vertex and index buffer locks; r3 r5-r10 (r4 unused)
+D3D_GetSubresourceLayout 821E0EA0  # called by Resolve and D3DX; r3-r10
+D3D_GetLevelLayout 821E09D8  # 241 instructions exactly; called by Get2DSurfaceDesc
+D3DDevice_InsertCallback 821E7038  # r3 device, r4 type, r5 callback, r6 context; bound in device.cpp by hand after the remap
+XGRegisterPixelShader 821DEDB0  # header {7,1,..,FFFF0000,physical}; called by sub_82352528 after XGSetPixelShaderHeader 821DED78
+D3DDevice_CreateVertexBuffer 821E4C28  # header 0x100001 / 0x300001 (usage 4), r3 length, r4 usage; beside CreateIndexBuffer 821E4D50

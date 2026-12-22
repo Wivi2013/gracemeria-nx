@@ -1,0 +1,9 @@
+recompile	rexglue codegen --ignore-stamp renut_manifest.toml	in: assets/default.xex assets/default.xexp renut_config.toml config/renut_funcs.toml config/renut_hooks.toml overrides.toml	out: generated/*.cpp generated/*.h out/renut_image.bin (REXGLUE_DUMP_IMAGE)
+localize	tools/post_codegen.py	in: generated/ out/renut_image.bin assets/default.xex app/src (natives) app/config	out: generated/ in place, generated/hot/, hand_live_out.h, fp_env_files.txt, codegen_flavor.txt
+compile	generated/renut_recomp.N.cpp (60)	needs: generated/renut_pch.h (PCH)
+compile	generated/renut_init.cpp
+compile	generated/renut_register.cpp	flags: -O0, no PCH
+compile	src/cpu/banjo_hot_shard_N.cpp (12)	includes generated/hot/
+compile	src/cpu/banjo_hot_guest.cpp
+compile	src/main.cpp
+link	payload object + the 76 objects above	game-independent: switch-hot.ld (tools/hot_data_ld.py, configure time, ships in the payload)

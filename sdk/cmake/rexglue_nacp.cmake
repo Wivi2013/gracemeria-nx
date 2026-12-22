@@ -1,0 +1,5 @@
+string(REPLACE "__AMP__" "&" NAME "${NAME}")
+execute_process(COMMAND "${NACPTOOL}" --create "${NAME}" "${AUTHOR}" "${VERSION}" "${OUT}" RESULT_VARIABLE rc)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "nacptool failed (${rc}) for \"${NAME}\"")
+endif()

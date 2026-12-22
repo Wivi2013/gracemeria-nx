@@ -1,0 +1,102 @@
+# gracemeria-nx: function boundaries found by the analysis tools (tools/pointer_fixpoint.py, tools/built_ptr_scan.py,
+# E:/Gracemeria-NX/tools/find_missing_functions.py), each with its evidence. Updated image's addresses.
+
+# Calls through tables of function pointers in writable data that the generator read as jump tables (a switch of 2 and 1
+# cases on the wrong register: any other entry would trap). tools/switch_check.py "no bound in the code", 2026-12-15:
+#   0x8237E2E0  sub_8237E2B8: the table at 0x8267A1D0 holds 0x8237E2B8 x2, 0x8237EA20, 0x8237EA38, 0x8237EA50 x2.
+#   0x8237E310  sub_8237E2E8: the table at 0x8267A208 holds 0x8237E2E8, 0x8237EA68, 0x8237EC28, 0x8237EA68, 0x8237E318,
+#               0x8237EA80. Their siblings 0x8237EC00, 0x8237EC20, 0x8237EC50 and 0x82381CF8 were indirect calls already.
+indirect_calls = [0x8237E2E0, 0x8237E310]
+
+[functions]
+# No .pdata entry and no direct call: vtable and callback targets (tools/find_missing_functions.py of 2026-12-15; each
+# code shape read in the disassembly). The comment says what holds or builds the address.
+"0x820F5FF8" = { end = 0x820F6008 }  # code 0x820E1638
+"0x82202098" = { end = 0x822020A8 }  # data 0x8200146C
+"0x82216800" = { end = 0x82216808 }  # data 0x820062CC, data 0x820064AC, data 0x82006FBC and 2 more
+"0x8221FA68" = { end = 0x8221FA74 }  # data 0x820076B0, data 0x82007878
+"0x8221FA90" = { end = 0x8221FA98 }  # data 0x820076A4, data 0x8200786C
+"0x82274B30" = { end = 0x82274B40 }  # code 0x8228BB3C, code 0x8228BB50, code 0x82326728 and 1 more
+"0x82274D68" = { end = 0x82274D80 }  # data 0x82008574
+"0x82274D80" = { end = 0x82274D98 }  # data 0x82008580
+"0x82274D98" = { end = 0x82274DB0 }  # data 0x8200858C
+"0x82274DB0" = { end = 0x82274DC8 }  # data 0x82008590
+"0x82274DC8" = { end = 0x82274DE0 }  # data 0x82008594
+"0x82274DE0" = { end = 0x82274DF8 }  # data 0x82008598
+"0x82274DF8" = { end = 0x82274E10 }  # data 0x8200859C
+"0x82274E10" = { end = 0x82274E28 }  # data 0x820085A0
+"0x82274E28" = { end = 0x82274E40 }  # data 0x820085A4
+"0x82274E40" = { end = 0x82274E58 }  # data 0x820085A8
+"0x82274E58" = { end = 0x82274E70 }  # data 0x820085AC
+"0x82274E70" = { end = 0x82274E88 }  # data 0x820085B0
+"0x82274E88" = { end = 0x82274EA0 }  # data 0x820085B4
+"0x82274EA0" = { end = 0x82274EA8 }  # data 0x820085C0
+"0x82274EA8" = { end = 0x82274EB0 }  # data 0x820085C4
+"0x82274EB0" = { end = 0x82274EB8 }  # data 0x820085C8
+"0x82274EB8" = { end = 0x82274EC0 }  # data 0x820085CC
+"0x82274EC0" = { end = 0x82274EC8 }  # data 0x820085D0
+"0x822750D0" = { end = 0x822750E8 }  # data 0x82008560, data 0x820086A0
+"0x822750E8" = { end = 0x82275100 }  # data 0x82008558, data 0x82008698
+"0x82275100" = { end = 0x82275118 }  # data 0x8200857C, data 0x820086BC
+"0x82275118" = { end = 0x82275130 }  # data 0x82008564, data 0x820086A4
+"0x82275130" = { end = 0x82275148 }  # data 0x82008568, data 0x820086A8
+"0x82275148" = { end = 0x82275160 }  # data 0x82008570, data 0x820086B0
+"0x82275160" = { end = 0x82275178 }  # data 0x82008584, data 0x820086C4
+"0x82275178" = { end = 0x82275190 }  # data 0x82008588, data 0x820086C8
+"0x82275190" = { end = 0x822751A8 }  # data 0x82008578, data 0x820086B8
+"0x822751A8" = { end = 0x822751C0 }  # data 0x820086F8
+"0x822751C0" = { end = 0x822751D8 }  # data 0x820086FC
+"0x822D63E0" = { end = 0x822D640C }  # data 0x82007760
+"0x822DFD58" = { end = 0x822DFD84 }  # data 0x820077D8
+"0x822E36F0" = { end = 0x822E36F8 }  # data 0x82006128, data 0x820068C0, data 0x82006A88
+"0x822F3440" = { end = 0x822F3450 }  # data 0x82005F64
+"0x822F3450" = { end = 0x822F345C }  # data 0x82005F6C, data 0x82005F88
+"0x822F6B98" = { end = 0x822F6BA0 }  # data 0x820061B0
+"0x822F7A98" = { end = 0x822F7AA0 }  # data 0x82006234
+"0x822F9988" = { end = 0x822F9A64 }  # data 0x82006BD8
+"0x822FB1F0" = { end = 0x822FB270 }  # data 0x82006C68
+"0x82306148" = { end = 0x8230618C }  # data 0x8200F374, data 0x8200FC8C
+"0x82309518" = { end = 0x82309530 }  # data 0x82007C2C
+"0x8231BAC8" = { end = 0x8231BAE0 }  # data 0x82008554
+"0x82324C30" = { end = 0x82324C40 }  # code 0x8232514C, code 0x8232519C, code 0x82325238 and 6 more
+"0x82324C40" = { end = 0x82324C50 }  # code 0x82325A78, code 0x82325A90
+"0x82324C50" = { end = 0x82324C60 }  # code 0x823250E8, code 0x823250FC
+"0x82324C60" = { end = 0x82324C70 }  # code 0x82325098, code 0x82325338, code 0x82325358 and 8 more
+"0x82324C70" = { end = 0x82324C80 }  # code 0x82324FF8, code 0x82325048
+"0x82363720" = { end = 0x8236376C }  # data 0x82014694, data 0x82014804, data 0x82014974 and 1 more
+"0x82363AB8" = { end = 0x82363BD0 }  # data 0x820143BC, data 0x8201452C. Replaces the split at 0x82363B7C
+"0x82363BD0" = { end = 0x82363CE8 }  # data 0x820146A4, data 0x82014814, data 0x82014984 and 1 more. Replaces the split at 0x82363C94
+"0x82368F88" = { end = 0x82368F90 }  # data 0x820154A4
+"0x823691E0" = { end = 0x823691E8 }  # data 0x82015524
+"0x823693F0" = { end = 0x823693F8 }  # data 0x82015550
+"0x823693F8" = { end = 0x82369400 }  # data 0x82015554
+"0x82380BF8" = { end = 0x82380C0C }  # data 0x8267A3E4
+"0x82380D80" = { end = 0x82380D94 }  # data 0x8267A404
+"0x823B5038" = { end = 0x823B5044 }  # data 0x8204CA1C, data 0x8204CA64, data 0x8204CC68 and 2 more
+"0x823B7F90" = { end = 0x823B7FA8 }  # data 0x8204CB44, data 0x8204CCD8
+"0x823BB820" = { end = 0x823BB828 }  # data 0x8204CE2C, data 0x8204CF34
+"0x823BB828" = { end = 0x823BB830 }  # data 0x8204CE48
+"0x823BB850" = { end = 0x823BB858 }  # data 0x8204CE58
+"0x823BD9D0" = { end = 0x823BD9D8 }  # data 0x8204CF1C
+"0x823BD9D8" = { end = 0x823BD9E0 }  # data 0x8204CF60
+"0x823BD9F8" = { end = 0x823BDA00 }  # data 0x8204CE84, data 0x8204CF8C
+"0x823BDA00" = { end = 0x823BDA08 }  # data 0x8204CF18
+"0x823C2368" = { end = 0x823C238C }  # data 0x8204CD00, data 0x8204CD60, data 0x8204DD80 and 2 more
+"0x823C23B0" = { end = 0x823C23CC }  # data 0x8204CCF4, data 0x8204CD54, data 0x8204DD74 and 2 more
+# The rest of the row of virtual-call thunks at 0x820F5FC8 (lwz r12,0(r3); lwz r11,N(r12); mtctr r11; bctr): callbacks
+# built by leaf functions without .pdata (also tools/built_ptr_scan.py).
+"0x820F5FE8" = { end = 0x820F5FF8 }  # code 0x820DCE24
+"0x820F6008" = { end = 0x820F6018 }  # code 0x820DC834
+"0x820F6018" = { end = 0x820F6028 }  # code 0x820DC874
+"0x820F6028" = { end = 0x820F6038 }  # code 0x820DC7C4
+"0x820F6038" = { end = 0x820F6048 }  # code 0x820DC804
+"0x820F6048" = { end = 0x820F6058 }  # code 0x820DC844
+"0x820F6058" = { end = 0x820F6068 }  # code 0x820DCA74
+"0x820F6078" = { end = 0x820F6088 }  # code 0x820DC7D4
+"0x820F6088" = { end = 0x820F6098 }  # code 0x820DC814
+"0x820F6098" = { end = 0x820F60A8 }  # code 0x820DC854
+"0x820F60A8" = { end = 0x820F60B8 }  # code 0x820DCA84
+"0x820F60B8" = { end = 0x820F60C8 }  # code 0x820DCE14
+"0x820F60C8" = { end = 0x820F60D8 }  # code 0x820DC7E4
+"0x820F60D8" = { end = 0x820F60E8 }  # code 0x820DC824
+"0x820F60E8" = { end = 0x820F60F8 }  # code 0x820DC864

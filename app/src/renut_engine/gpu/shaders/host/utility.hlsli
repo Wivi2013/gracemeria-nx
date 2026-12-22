@@ -1,0 +1,26 @@
+struct UtilityPush
+{
+    float2 scale;
+    float2 translate;
+    uint textureIndex;
+    uint samplerIndex;
+    float param0;
+    float param1;
+};
+
+#ifdef __spirv__
+[[vk::push_constant]] ConstantBuffer<UtilityPush> g_Push;
+#else
+ConstantBuffer<UtilityPush> g_Push : register(b0, space2);
+#endif
+
+#ifndef UTILITY_OWN_TEXTURE_TABLE
+Texture2D<float4> g_Textures[] : register(t0, space0);
+SamplerState g_Samplers[] : register(s0, space1);
+
+float4 SampleBindless(uint textureIndex, uint samplerIndex, float2 uv)
+{
+    return g_Textures[NonUniformResourceIndex(textureIndex)].Sample(
+        g_Samplers[NonUniformResourceIndex(samplerIndex)], uv);
+}
+#endif

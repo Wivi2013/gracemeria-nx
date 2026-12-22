@@ -1,0 +1,93 @@
+name: Browser toolchain
+
+# Builds clang, lld, the recompiler and the shader tools as WebAssembly and attaches ac6-toolchain.zip to a release named after its id.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - tools/toolchain/**
+      - sdk/src/codegen/**
+      - sdk/src/rexglue/**
+      - sdk/tool/web/**
+      - app/thirdparty/reblue-XenosRecomp/**
+      - .github/workflows/toolchain.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ac6-toolchain
+  cancel-in-progress: true
+
+env:
+  LLVM_VERSION: 19.1.5
+  LLVM_SHA256: bd8445f554aae33d50d3212a15e993a667c0ad1b694ac1977f3463db3338e542
+  EMSDK_VERSION: 7.0.5
+  DXC_COMMIT: 416fab6b5c4ba956a320d9131102304da995edfc
+  SPIRV_CROSS_COMMIT: d8e3e2b141b8c8a167b2e3984736a6baacff316c
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Ninja and Emscripten
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y ninja-build
+          git clone --depth 1 https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
+          echo "EMSCRIPTEN=$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+
+      - name: Get the LLVM source
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          name="llvm-project-$LLVM_VERSION.src"
+          curl -fsSLO "https://github.com/llvm/llvm-project/releases/download/llvmorg-$LLVM_VERSION/$name.tar.xz"
+          echo "$LLVM_SHA256  $name.tar.xz" | sha256sum -c
+          mkdir llvm-src
+          tar -xf "$name.tar.xz" -C llvm-src --strip-components=1
+
+      - name: Get the DXC and SPIRV-Cross sources
+        run: |
+          set -euo pipefail
+          fetch() {
+            git init -q "$3"
+            git -C "$3" fetch -q --depth 1 "https://github.com/$1.git" "$2"
+            git -C "$3" checkout -q FETCH_HEAD
+          }
+          fetch microsoft/DirectXShaderCompiler "$DXC_COMMIT" "$RUNNER_TEMP/dxc-src"
+          git -C "$RUNNER_TEMP/dxc-src" submodule update -q --init --depth 1 \
+            external/SPIRV-Headers external/SPIRV-Tools external/DirectX-Headers
+          fetch KhronosGroup/SPIRV-Cross "$SPIRV_CROSS_COMMIT" "$RUNNER_TEMP/spirv-cross-src"
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          bash tools/toolchain/build_rexglue_wasm.sh "$RUNNER_TEMP/build-web" "$RUNNER_TEMP/toolchain"
+          bash tools/toolchain/build_llvm_wasm.sh "$RUNNER_TEMP/llvm-src" "$RUNNER_TEMP/build-llvm" "$RUNNER_TEMP/toolchain"
+          bash tools/toolchain/build_dxc_wasm.sh "$RUNNER_TEMP/dxc-src" "$RUNNER_TEMP/build-dxc"
+          bash tools/toolchain/build_shaders_wasm.sh "$RUNNER_TEMP/dxc-src" "$RUNNER_TEMP/build-dxc/wasm" \
+            "$RUNNER_TEMP/spirv-cross-src" "$RUNNER_TEMP/build-shaders" "$RUNNER_TEMP/toolchain"
+
+      - name: Pack and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 tools/toolchain/pack_toolchain.py "$RUNNER_TEMP/toolchain" ac6-toolchain.zip \
+            --llvm "$LLVM_VERSION" --emsdk "$EMSDK_VERSION"
+          tag="toolchain-$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "$RUNNER_TEMP/toolchain/toolchain.json")"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "$tag is already published."
+          else
+            gh release create "$tag" ac6-toolchain.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Browser toolchain ${tag#toolchain-}" --latest=false --prerelease \
+              --notes "clang and lld $LLVM_VERSION, the recompiler and the shader tools as WebAssembly, for the browser installer. No game files."
+          fi

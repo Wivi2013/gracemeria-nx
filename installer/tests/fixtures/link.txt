@@ -1,0 +1,6 @@
+-m
+aarch64elf
+-pie
+--gc-sections
+-e
+entry

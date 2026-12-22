@@ -1,0 +1,16 @@
+--target=aarch64-none-elf
+-nostdlibinc
+-ffreestanding
+-march=armv8-a+crc+crypto
+-mtune=cortex-a57
+-ftls-model=local-exec
+-fPIE
+-O3
+-std=gnu++23
+-mno-outline-atomics
+-ffp-contract=off
+-fno-strict-aliasing
+-ffunction-sections
+-fdata-sections
+-fno-addrsig
+-c

@@ -1,0 +1,20 @@
+# Ace Combat 6 for the Switch: the port's settings. Keep this file next to ac6.nro; the port does not run right without it.
+
+banjo_renderer = "renut"
+renut_gpu_backend = "deko3d"
+vfs_redo_index = true
+
+# The game's shaders are loaded before it starts, from this list (in the shaders folder).
+s4ep2_prepare_shaders_list = "deko3d_variants_prepare.txt"
+
+# The buttons that open the port's menu.
+input_menu_combo = "L+PLUS"
+
+switch_thread_cores = "XT@823B6678=0xF@3"
+switch_perf_count_calls = false
+audio_xma_kick_without_lock = true
+sasrt_gpu_skip_inert_draws = false
+
+banjo_renut_dynamic_resolution_docked = false
+renut_aa_handheld = "Off"
+renut_aa_docked = "Off"

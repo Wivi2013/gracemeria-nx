@@ -1,0 +1,4 @@
+#pragma once
+
+inline constexpr char kKatamariBuiltInConfig[] = R"KATAMARICONFIG(@KATAMARI_BUILTIN_TEXT@)KATAMARICONFIG";
+inline constexpr char kKatamariPlayerConfig[] = R"KATAMARICONFIG(@KATAMARI_PLAYER_TEXT@)KATAMARICONFIG";

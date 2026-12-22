@@ -1,0 +1,6 @@
+{
+  "hello.o": "d018d85dd9dfb3e0d3586fdca4dc5cd4c2c83f9af1457ede699dfec566901df5",
+  "mix.o": "dce36521529fa05c247129be740b58015ce350200f7e118c2e767ea878b51787",
+  "hello.elf": "26885e90eacca88a21fbd6fe277357fccb5412549370da2a3778695bbe16a7a2",
+  "rexglue": "0.10.0"
+}

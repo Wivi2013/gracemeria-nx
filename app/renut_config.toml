@@ -1,0 +1,47 @@
+# gracemeria-nx (Ace Combat 6: Fires of Liberation, title 4E4D07D1, XDK 2.0.6132, title update 2 = v2.0.8) - ReXGlue
+# codegen configuration. The project keeps the base's internal name "renut" (generated/renut_*.h, out/renut_image.bin)
+# so its CMake, post-codegen passes and renderer glue work unchanged.
+# assets/default.xex + assets/default.xexp: every address here is the UPDATED image's.
+
+includes = [
+"config/renut_funcs.toml",
+"config/renut_hooks.toml",
+"overrides.toml",
+]
+
+# The base's keys that need no per-game audit (they change how the C++ is written, not what the guest sees).
+cr_as_local = true
+ctr_as_local = true
+xer_as_local = true
+reserved_as_local = true
+skip_msr = true
+dform_disp_split = true
+fctiwz_inline = true
+fcti_inline = true
+dcbt_prefetch = true
+rotate_word_shifts = true
+fp_compares_modeless = true
+fp_mode_lookahead = true
+fp_mode_lookahead_past_branch = true
+fp_copy_pairs = true
+fp_copy_forwarding = true
+div_inline = true
+fp_moves_modeless = true
+
+# NOT YET: the register "diet" keys need this game's own audit first (tools/read_before_write.py,
+# tools/non_argument_audit.py), with the game running to compare against:
+#   non_volatile_as_local, elide_lr_stores, non_argument_as_local
+non_volatile_as_local = false
+elide_lr_stores = false
+non_argument_as_local = false
+
+# setjmp: mfcr, then f14-f31, r14-r31 and v64-v127 stored through r3. longjmp: `mr r7,r3`, the same loads through r7,
+# then mtlr / mtcr / blr; called from 0x823ABFA4, 0x823ABFC8, 0x823ABFEC.
+setjmp_address = 0x823D3850
+longjmp_address = 0x823D3530
+
+project_name = "renut"
+file_path = "assets/default.xex"
+out_directory_path = "generated"
+
+[functions]

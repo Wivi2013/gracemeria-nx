@@ -1,0 +1,216 @@
+# gracemeria-nx: empty until this game has its own census or profile.
+# 2026-12-20, run 033 (console stack samples, combat, reports 14-22): XT@823B6678 (core 3, 69.7 % CPU), 95 % generated code.
+823B02B8 XT@823B6678: 32.8 % of the thread (VMX loop, registers round-tripping through ctx); rank 1
+823C2F38 XT@823B6678: 12.4 % of the thread; rank 2
+8237C770 XT@823B6678: 10.6 % of the thread; rank 3
+823B03E0 XT@823B6678: 10.1 % of the thread; rank 4
+823B37D8 XT@823B6678: 5.2 % of the thread; rank 5
+823BDF28 XT@823B6678: 4.3 % of the thread; rank 6
+# 2026-12-20, batch 2: the next 25 of run 033 by samples summed over all threads (>= 15 samples; ~13 % of busy samples).
+822C5CD0 Main + XT@821D56F0 x3: 124 samples (2.0 % of all busy)
+823797E0 Audio Worker: 90 samples (57 % of the thread)
+823839F8 Audio Worker + XT@82347C60: 61 samples
+822C5BF0 Main + XT@821D56F0: 54 samples
+82382E70 XT@82347C60: 47 samples
+8229CB10 Main + XT@821D56F0: 44 samples
+820B2600 XT@821D59F0: 31 samples
+82377928 XT@823B6678: 31 samples
+8233B458 XT@82347C60: 29 samples
+820FFBD0 Main: 28 samples
+823C31B8 XT@823B6678: 27 samples
+82385410 XT@82347C60: 26 samples
+823BC920 XT@823B6678: 24 samples
+82213CF0 XT@821D56F0: 20 samples
+822402C0 XT@821D59F0: 20 samples
+823C2598 XT@823B6678: 18 samples
+823430E0 Main: 18 samples
+821F42F0 XT@82347C60: 17 samples
+82348658 XT@82347C60: 17 samples
+820C2828 XT@821D59F0: 17 samples
+822466D0 XT@821D59F0: 17 samples
+82309890 Main: 17 samples
+822B0CB8 XT@821D59F0: 16 samples
+8229D9F0 XT@821D56F0: 16 samples
+8229C180 XT@821D56F0: 16 samples
+# 2026-12-20, audio batch (the user: "all audio systems written into native"): every guest function statically reachable from
+# the Audio Worker callback 823797E0 (and its siblings 823791E8, 82385A70) and the guest audio threads 8237C2B0, 8237C350,
+# 8237C3D0 (direct calls; indirect calls into game code not followed). 115 new; 5 were copies already.
+821D7E60 audio
+821D7F78 audio
+821F2328 audio
+821F46B8 audio
+821F4B58 audio
+821F52B8 audio
+821F56F0 audio
+821F5950 audio
+821F5B80 audio
+821F5DA0 audio
+821F64C0 audio
+821F6BA0 audio
+821F7F78 audio
+821F8010 audio
+821F8098 audio
+821F8568 audio
+821F8760 audio
+821F8B68 audio
+821F8D28 audio
+821F8E48 audio
+821F90D8 audio
+821F94E0 audio
+821F9C30 audio
+821F9D98 audio
+821FA8F0 audio
+821FB184 audio
+822225D8 audio
+82222690 audio
+82222C18 audio
+82222E18 audio
+82223278 audio
+822236F0 audio
+8236E868 audio
+82370240 audio
+82370320 audio
+823703E0 audio
+82370A80 audio
+823716D0 audio
+82375B48 audio
+82375EE8 audio
+82376118 audio
+82376348 audio
+82376958 audio
+82376A58 audio
+82376BA0 audio
+82377310 audio
+82377390 audio
+82377F08 audio
+82377F80 audio
+82378208 audio
+82378348 audio
+823791E8 audio
+8237A6B8 audio
+8237A700 audio
+8237A758 audio
+8237B1F0 audio
+8237B8A0 audio
+8237BB90 audio
+8237BE88 audio
+8237C2B0 audio
+8237C350 audio
+8237C3D0 audio
+8237C570 audio
+8237C830 audio
+8237CA10 audio
+8237CA68 audio
+8237CAC8 audio
+8237CED8 audio
+82382C78 audio
+82382CE8 audio
+82383B78 audio
+82384CF0 audio
+82385898 audio
+82385A70 audio
+82389710 audio
+823897F8 audio
+82393498 audio
+823AEB00 audio
+823AEC30 audio
+823AECE0 audio
+823AED40 audio
+823AED98 audio
+823AEDF8 audio
+823AEE40 audio
+823AF080 audio
+823AF3E8 audio
+823B14C8 audio
+823B1500 audio
+823B17A8 audio
+823B1800 audio
+823B54A0 audio
+823B5998 audio
+823B85D8 audio
+823B8640 audio
+823B88F0 audio
+823B89B8 audio
+823B8C38 audio
+823B8D18 audio
+823B8F98 audio
+823B90C0 audio
+823B9390 audio
+823B9490 audio
+823B9530 audio
+823C14B8 audio
+823C1568 audio
+823C1608 audio
+823C16B8 audio
+823C1748 audio
+823C1800 audio
+823C20D8 audio
+823C2288 audio
+823C2420 audio
+823C2520 audio
+823C26B8 audio
+823C2C70 audio
+# batch 3 (2026-12-20): run 036 guest functions still plain generated code, >= 9 samples summed over all threads
+# (combat reports 13-23, map app/out/switch/renut.map 16:30); 62 roots
+82102F10 batch3
+823C8558 batch3
+8234F1B0 batch3
+820D70D8 batch3
+823C1C38 batch3
+820A0710 batch3
+82093758 batch3
+821075D8 batch3
+8211BBB8 batch3
+820A1038 batch3
+8209D7A8 batch3
+82096D60 batch3
+8209FA98 batch3
+82244760 batch3
+822260A0 batch3
+8233CDF8 batch3
+82119B78 batch3
+82382790 batch3
+82378870 batch3
+82299AD8 batch3
+822C5F90 batch3
+82364C50 batch3
+822565F0 batch3
+820A01D8 batch3
+821DE9E8 batch3
+822B54C8 batch3
+8224B5E0 batch3
+82348608 batch3
+823343A0 batch3
+823B87B0 batch3
+823B5D50 batch3
+82295528 batch3
+82383500 batch3
+8229D310 batch3
+82272928 batch3
+8236E598 batch3
+822AE538 batch3
+8209FFD8 batch3
+8209FDD8 batch3
+823646D8 batch3
+822F14F0 batch3
+82359460 batch3
+8226E4E8 batch3
+823720A0 batch3
+82268048 batch3
+820A0368 batch3
+822AA420 batch3
+822B14E0 batch3
+82271390 batch3
+82282F88 batch3
+82224C60 batch3
+820ADD60 batch3
+82118C98 batch3
+8209DCD8 batch3
+823D0F90 batch3
+823B00E8 batch3
+8211AC90 batch3
+822B0E48 batch3
+82303098 batch3
+822994F8 batch3
+821193E0 batch3
+82359488 batch3

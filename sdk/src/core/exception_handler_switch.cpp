@@ -1,0 +1,1055 @@
+#include <rex/platform.h>
+
+#if REX_PLATFORM_SWITCH
+
+#include <algorithm>
+#include <atomic>
+#include <cinttypes>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+#include <utility>
+
+#include <rex/exception_handler.h>
+
+#include <switch.h>
+
+#include "guest_memory_switch.h"
+#include "resume_ctx.h"
+#include "rex_decode.h"
+
+extern "C" bool RexSwitchSehHandleFault(ThreadExceptionDump* ctx);
+
+extern "C" void RexSwitchPerfCount(unsigned id);
+extern "C" const char* RexSwitchLogDir(void);
+extern "C" size_t RexLogUnwrittenTail(char* out, size_t cap);
+
+#define REX_EXC_SLOTS 8
+#define REX_EXC_STACK 0x10000
+#define REX_EXC_DUMP 0x400
+
+extern "C" {
+alignas(16) uint8_t g_rex_exc_stacks[REX_EXC_SLOTS][REX_EXC_STACK];
+alignas(16) uint8_t g_rex_exc_dumped[REX_EXC_SLOTS][REX_EXC_DUMP];
+alignas(16) uint32_t g_rex_exc_busy[REX_EXC_SLOTS];
+alignas(16) uint8_t g_rex_exc_neon_tmp[512];
+uint32_t g_rex_exc_neon_fix = 1;
+
+bool (*g_rex_hot_read_hook)(uint64_t host_address) = nullptr;
+uint64_t g_rex_hot_read_unwatches = 0;
+
+uint32_t g_rex_read_census = 0;
+struct RexReadCensusSlot {
+  uint64_t key;
+  uint32_t count;
+};
+RexReadCensusSlot g_rex_read_pages[2048];
+RexReadCensusSlot g_rex_read_pcs[2048];
+uint64_t g_rex_read_census_total = 0, g_rex_read_census_unwatched = 0, g_rex_read_census_dropped = 0;
+}
+
+namespace {
+void ReadCensusAdd(RexReadCensusSlot* table, uint64_t key) {
+  const uint64_t h = (key * 0x9E3779B97F4A7C15ull) >> 53;
+  for (uint32_t probe = 0; probe < 16; ++probe) {
+    RexReadCensusSlot& s = table[(h + probe) & 2047];
+    if (s.count == 0) {
+      s.key = key;
+      s.count = 1;
+      return;
+    }
+    if (s.key == key) {
+      ++s.count;
+      return;
+    }
+  }
+  ++g_rex_read_census_dropped;
+}
+}
+
+extern "C" void RexReadCensusDump(FILE* f) {
+  if (!g_rex_read_census || !f) return;
+  const auto top = [&](RexReadCensusSlot* table, const char* what, bool pc) {
+    RexReadCensusSlot best[16] = {};
+    for (uint32_t i = 0; i < 2048; ++i) {
+      const RexReadCensusSlot s = table[i];
+      if (!s.count) continue;
+      for (int k = 0; k < 16; ++k) {
+        if (s.count > best[k].count) {
+          for (int m = 15; m > k; --m) best[m] = best[m - 1];
+          best[k] = s;
+          break;
+        }
+      }
+      table[i] = {};
+    }
+    std::fprintf(f, "     read census, %s:", what);
+    for (const auto& b : best) {
+      if (!b.count) break;
+      if (pc)
+        std::fprintf(f, " image+0x%" PRIx64 " x%u;", b.key, b.count);
+      else
+        std::fprintf(f, " %08" PRIx64 " x%u;", b.key << 12, b.count);
+    }
+    std::fprintf(f, "\n");
+  };
+  std::fprintf(f, "     read census (switch_read_fault_census): %" PRIu64 " emulated reads, %" PRIu64
+               " of them unwatched their page, %" PRIu64 " not tallied (tables full)\n",
+               g_rex_read_census_total, g_rex_read_census_unwatched, g_rex_read_census_dropped);
+  top(g_rex_read_pages, "guest pages", false);
+  top(g_rex_read_pcs, "the reading code", true);
+  g_rex_read_census_total = g_rex_read_census_unwatched = g_rex_read_census_dropped = 0;
+}
+
+static_assert(sizeof(ThreadExceptionDump) <= REX_EXC_DUMP,
+              "the dump no longer fits in the slot");
+static_assert(REX_EXC_SLOTS == 8, "the assembly compares against 8 by hand");
+
+__asm__(".pushsection .text.unlikely.rex_exception_entry, \"ax\", %progbits\n"
+        ".balign 4\n"
+        ".global __libnx_exception_entry\n"
+        ".type __libnx_exception_entry, %function\n"
+        "__libnx_exception_entry:\n"
+        "    cbz  x1, .Lrex_exc_abort\n"
+        "    adrp x2, g_rex_exc_neon_fix\n"
+        "    ldr  w3, [x2, :lo12:g_rex_exc_neon_fix]\n"
+        "    cbz  w3, .Lrex_exc_neon_saved\n"
+        "    adrp x2, g_rex_exc_neon_tmp\n"
+        "    add  x2, x2, :lo12:g_rex_exc_neon_tmp\n"
+        "    stp  q0, q1, [x2, #0]\n"
+        "    stp  q2, q3, [x2, #32]\n"
+        "    stp  q4, q5, [x2, #64]\n"
+        "    stp  q6, q7, [x2, #96]\n"
+        "    stp  q8, q9, [x2, #128]\n"
+        "    stp  q10, q11, [x2, #160]\n"
+        "    stp  q12, q13, [x2, #192]\n"
+        "    stp  q14, q15, [x2, #224]\n"
+        "    stp  q16, q17, [x2, #256]\n"
+        "    stp  q18, q19, [x2, #288]\n"
+        "    stp  q20, q21, [x2, #320]\n"
+        "    stp  q22, q23, [x2, #352]\n"
+        "    stp  q24, q25, [x2, #384]\n"
+        "    stp  q26, q27, [x2, #416]\n"
+        "    stp  q28, q29, [x2, #448]\n"
+        "    stp  q30, q31, [x2, #480]\n"
+        ".Lrex_exc_neon_saved:\n"
+        "    ldr  x2, [x1, #88]\n"
+        "    adrp x3, RexResumeTrap\n"
+        "    add  x3, x3, :lo12:RexResumeTrap\n"
+        "    cmp  x2, x3\n"
+        "    b.eq .Lrex_exc_resume\n"
+        "    stp  x9,  x10, [sp, #-16]!\n"
+        "    stp  x11, x12, [sp, #-16]!\n"
+        "    stp  x13, x14, [sp, #-16]!\n"
+        "    stp  x15, x16, [sp, #-16]!\n"
+        "    stp  x17, x18, [sp, #-16]!\n"
+        "    stp  x19, x20, [sp, #-16]!\n"
+        "    str  x21, [sp, #-16]!\n"
+        "    stp  x0,  x1,  [sp, #-16]!\n"
+        "    sub  sp, sp, #16\n"
+        "    mov  x0, sp\n"
+        "    mov  x1, #8\n"
+        "    mov  w2, wzr\n"
+        "    mov  x3, #0\n"
+        "    bl   svcGetInfo\n"
+        "    mov  w6, w0\n"
+        "    ldr  x7, [sp], #16\n"
+        "    ldp  x0,  x1,  [sp], #16\n"
+        "    ldr  x21, [sp], #16\n"
+        "    ldp  x19, x20, [sp], #16\n"
+        "    ldp  x17, x18, [sp], #16\n"
+        "    ldp  x15, x16, [sp], #16\n"
+        "    ldp  x13, x14, [sp], #16\n"
+        "    ldp  x11, x12, [sp], #16\n"
+        "    ldp  x9,  x10, [sp], #16\n"
+        "    cbnz w6, .Lrex_exc_abort\n"
+        "    adrp x6, __nx_exception_ignoredebug\n"
+        "    ldr  w5, [x6, :lo12:__nx_exception_ignoredebug]\n"
+        "    cbnz w5, .Lrex_exc_dump\n"
+        "    cbnz x7, .Lrex_exc_abort\n"
+        ".Lrex_exc_dump:\n"
+        "    adrp x6, g_rex_exc_busy\n"
+        "    add  x6, x6, :lo12:g_rex_exc_busy\n"
+        "    mov  w7, wzr\n"
+        ".Lrex_exc_requests:\n"
+        "    add  x5, x6, x7, lsl #2\n"
+        "    ldaxr w4, [x5]\n"
+        "    cbnz w4, .Lrex_exc_next\n"
+        "    mov  w3, #1\n"
+        "    stlxr w4, w3, [x5]\n"
+        "    cbz  w4, .Lrex_exc_taken\n"
+        "    b    .Lrex_exc_requests\n"
+        ".Lrex_exc_next:\n"
+        "    clrex\n"
+        "    add  w7, w7, #1\n"
+        "    cmp  w7, #8\n"
+        "    b.lo .Lrex_exc_requests\n"
+        "    mov  w7, wzr\n"
+        "    b    .Lrex_exc_requests\n"
+        ".Lrex_exc_taken:\n"
+        "    adrp x2, g_rex_exc_dumped\n"
+        "    add  x2, x2, :lo12:g_rex_exc_dumped\n"
+        "    add  x2, x2, x7, lsl #10\n"
+        "    mov  x5, x2\n"
+        "    str  w0,  [x2], #4\n"
+        "    str  w7,  [x2], #4\n"
+        "    str  wzr, [x2], #4\n"
+        "    str  wzr, [x2], #4\n"
+        "    ldp  x3, x4, [x1]\n"
+        "    str  x5, [x1], #16\n"
+        "    stp  x3, x4, [x2], #16\n"
+        "    ldp  x3, x4, [x1], #16\n"
+        "    stp  x3, x4, [x2], #16\n"
+        "    ldp  x3, x4, [x1], #16\n"
+        "    stp  x3, x4, [x2], #16\n"
+        "    ldp  x3, x4, [x1], #16\n"
+        "    stp  x3, x4, [x2], #16\n"
+        "    ldr  x3, [x1], #8\n"
+        "    str  x3, [x2], #8\n"
+        "    str  x9, [x2], #8\n"
+        "    stp  x10, x11, [x2], #16\n"
+        "    stp  x12, x13, [x2], #16\n"
+        "    stp  x14, x15, [x2], #16\n"
+        "    stp  x16, x17, [x2], #16\n"
+        "    stp  x18, x19, [x2], #16\n"
+        "    stp  x20, x21, [x2], #16\n"
+        "    stp  x22, x23, [x2], #16\n"
+        "    stp  x24, x25, [x2], #16\n"
+        "    stp  x26, x27, [x2], #16\n"
+        "    str  x28, [x2], #8\n"
+        "    str  x29, [x2], #8\n"
+        "    ldr  x3, [x1], #8\n"
+        "    str  x3, [x2], #8\n"
+        "    adrp x4, g_rex_exc_stacks\n"
+        "    add  x4, x4, :lo12:g_rex_exc_stacks\n"
+        "    add  x7, x7, #1\n"
+        "    add  x4, x4, x7, lsl #16\n"
+        "    ldr  x3, [x1]\n"
+        "    str  x4, [x1], #8\n"
+        "    str  x3, [x2], #8\n"
+        "    adrp x4, RexExceptionReturnEntry\n"
+        "    add  x4, x4, :lo12:RexExceptionReturnEntry\n"
+        "    ldr  x3, [x1]\n"
+        "    str  x4, [x1], #8\n"
+        "    str  x3, [x2], #8\n"
+        "    str  xzr, [x2], #8\n"
+        "    adrp x3, g_rex_exc_neon_fix\n"
+        "    ldr  w3, [x3, :lo12:g_rex_exc_neon_fix]\n"
+        "    cbz  w3, .Lrex_exc_neon_live\n"
+        "    adrp x3, g_rex_exc_neon_tmp\n"
+        "    add  x3, x3, :lo12:g_rex_exc_neon_tmp\n"
+        "    ldp  q0, q1, [x3, #0]\n"
+        "    ldp  q2, q3, [x3, #32]\n"
+        "    ldp  q4, q5, [x3, #64]\n"
+        "    ldp  q6, q7, [x3, #96]\n"
+        "    ldp  q8, q9, [x3, #128]\n"
+        "    ldp  q10, q11, [x3, #160]\n"
+        "    ldp  q12, q13, [x3, #192]\n"
+        "    ldp  q14, q15, [x3, #224]\n"
+        "    ldp  q16, q17, [x3, #256]\n"
+        "    ldp  q18, q19, [x3, #288]\n"
+        "    ldp  q20, q21, [x3, #320]\n"
+        "    ldp  q22, q23, [x3, #352]\n"
+        "    ldp  q24, q25, [x3, #384]\n"
+        "    ldp  q26, q27, [x3, #416]\n"
+        "    ldp  q28, q29, [x3, #448]\n"
+        "    ldp  q30, q31, [x3, #480]\n"
+        ".Lrex_exc_neon_live:\n"
+        "    stp  q0,  q1,  [x2], #32\n"
+        "    stp  q2,  q3,  [x2], #32\n"
+        "    stp  q4,  q5,  [x2], #32\n"
+        "    stp  q6,  q7,  [x2], #32\n"
+        "    stp  q8,  q9,  [x2], #32\n"
+        "    stp  q10, q11, [x2], #32\n"
+        "    stp  q12, q13, [x2], #32\n"
+        "    stp  q14, q15, [x2], #32\n"
+        "    stp  q16, q17, [x2], #32\n"
+        "    stp  q18, q19, [x2], #32\n"
+        "    stp  q20, q21, [x2], #32\n"
+        "    stp  q22, q23, [x2], #32\n"
+        "    stp  q24, q25, [x2], #32\n"
+        "    stp  q26, q27, [x2], #32\n"
+        "    stp  q28, q29, [x2], #32\n"
+        "    stp  q30, q31, [x2], #32\n"
+        "    ldr  w3, [x1], #4\n"
+        "    str  w3, [x2], #4\n"
+        "    ldr  w3, [x1], #4\n"
+        "    str  w3, [x2], #4\n"
+        "    ldr  w3, [x1], #4\n"
+        "    str  w3, [x2], #4\n"
+        "    ldr  w3, [x1], #4\n"
+        "    str  w3, [x2], #4\n"
+        "    ldr  x3, [x1], #8\n"
+        "    str  x3, [x2], #8\n"
+        "    mov  w0, wzr\n"
+        "    b    .Lrex_exc_end\n"
+        ".Lrex_exc_resume:\n"
+        "    ldr  x2, [x1, #64]\n"
+        "    ldr  w3, [x2, #4]\n"
+        "    and  w3, w3, #7\n"
+        "    adrp x4, g_rex_exc_busy\n"
+        "    add  x4, x4, :lo12:g_rex_exc_busy\n"
+        "    add  x4, x4, x3, lsl #2\n"
+        "    stlr wzr, [x4]\n"
+        "    ldp  x3, x4, [x2, #16]\n"
+        "    stp  x3, x4, [x1, #0]\n"
+        "    ldp  x3, x4, [x2, #32]\n"
+        "    stp  x3, x4, [x1, #16]\n"
+        "    ldp  x3, x4, [x2, #48]\n"
+        "    stp  x3, x4, [x1, #32]\n"
+        "    ldp  x3, x4, [x2, #64]\n"
+        "    stp  x3, x4, [x1, #48]\n"
+        "    ldr  x3, [x2, #80]\n"
+        "    str  x3, [x1, #64]\n"
+        "    ldp  x3, x4, [x2, #256]\n"
+        "    stp  x3, x4, [x1, #72]\n"
+        "    ldr  x3, [x2, #272]\n"
+        "    str  x3, [x1, #88]\n"
+        "    ldr  w3, [x2, #800]\n"
+        "    str  w3, [x1, #96]\n"
+        "    adrp x3, g_rex_exc_neon_fix\n"
+        "    ldr  w3, [x3, :lo12:g_rex_exc_neon_fix]\n"
+        "    cbz  w3, .Lrex_exc_resume_go\n"
+        "    add  x3, x2, #288\n"
+        "    ldp  q0, q1, [x3, #0]\n"
+        "    ldp  q2, q3, [x3, #32]\n"
+        "    ldp  q4, q5, [x3, #64]\n"
+        "    ldp  q6, q7, [x3, #96]\n"
+        "    ldp  q8, q9, [x3, #128]\n"
+        "    ldp  q10, q11, [x3, #160]\n"
+        "    ldp  q12, q13, [x3, #192]\n"
+        "    ldp  q14, q15, [x3, #224]\n"
+        "    ldp  q16, q17, [x3, #256]\n"
+        "    ldp  q18, q19, [x3, #288]\n"
+        "    ldp  q20, q21, [x3, #320]\n"
+        "    ldp  q22, q23, [x3, #352]\n"
+        "    ldp  q24, q25, [x3, #384]\n"
+        "    ldp  q26, q27, [x3, #416]\n"
+        "    ldp  q28, q29, [x3, #448]\n"
+        "    ldp  q30, q31, [x3, #480]\n"
+        ".Lrex_exc_resume_go:\n"
+        "    mov  w0, wzr\n"
+        "    b    .Lrex_exc_end\n"
+        ".Lrex_exc_abort:\n"
+        "    mov  w0, #0xf801\n"
+        ".Lrex_exc_end:\n"
+        "    svc  0x28\n"
+        "    b    .\n"
+        ".size __libnx_exception_entry, .-__libnx_exception_entry\n"
+        "\n"
+        ".balign 4\n"
+        ".type RexExceptionReturnEntry, %function\n"
+        "RexExceptionReturnEntry:\n"
+        "    bl   __libnx_exception_handler\n"
+        "    mov  w0, wzr\n"
+        "    mov  x1, #0\n"
+        "    mov  x2, #0\n"
+        "    bl   svcBreak\n"
+        "    b    .\n"
+        ".size RexExceptionReturnEntry, .-RexExceptionReturnEntry\n"
+        ".popsection\n");
+
+extern "C" char _start;
+
+namespace {
+
+struct CrashBuf {
+  char data[16384];
+  size_t len = 0;
+};
+
+__attribute__((format(printf, 2, 3))) void Append(CrashBuf& b, const char* fmt, ...) {
+  if (b.len + 1 >= sizeof(b.data)) {
+    return;
+  }
+  va_list ap;
+  va_start(ap, fmt);
+  const int n = std::vsnprintf(b.data + b.len, sizeof(b.data) - b.len, fmt, ap);
+  va_end(ap);
+  if (n > 0) {
+    b.len = std::min(sizeof(b.data) - 1, b.len + static_cast<size_t>(n));
+  }
+}
+
+bool QueryReadable(uint64_t addr, size_t bytes, MemoryInfo* out) {
+  u32 page_info = 0;
+  if (R_FAILED(svcQueryMemory(out, &page_info, addr))) {
+    return false;
+  }
+  return out->type != MemType_Unmapped && (out->perm & Perm_R) &&
+         addr + bytes <= out->addr + out->size;
+}
+
+void ScanStack(CrashBuf& b, uint64_t stack, uint64_t base, uint64_t text_lo, uint64_t text_hi) {
+  stack &= ~uint64_t(7);
+  MemoryInfo mi;
+  if (!QueryReadable(stack, 8, &mi)) {
+    Append(b, "unreadable stack at 0x%016" PRIx64 "\n", stack);
+    return;
+  }
+  const uint64_t end = std::min(mi.addr + mi.size, stack + 0x10000);
+  Append(b, "possible returns on the stack (0x%016" PRIx64 "):\n", stack);
+  int hits = 0;
+  for (uint64_t p = stack; p + 8 <= end && hits < 48; p += 8) {
+    const uint64_t v = *reinterpret_cast<const uint64_t*>(p);
+    if (v < text_lo + 4 || v >= text_hi || (v & 3)) {
+      continue;
+    }
+    const uint32_t prev = *reinterpret_cast<const uint32_t*>(v - 4);
+    const bool bl = (prev & 0xFC000000u) == 0x94000000u;
+    const bool blr = (prev & 0xFFFFFC1Fu) == 0xD63F0000u;
+    if (!bl && !blr) {
+      continue;
+    }
+    Append(b, "  sp+0x%05" PRIx64 "  image+0x%" PRIx64 "\n", p - stack, v - base);
+    ++hits;
+  }
+}
+
+void WriteCrashFile(const char* data, size_t len) {
+  FsFileSystem* fs = nullptr;
+  char path[FS_MAX_PATH];
+  char file_path[FS_MAX_PATH];
+  std::snprintf(file_path, sizeof(file_path), "%srex_crash.log", RexSwitchLogDir());
+  if ((fsdevTranslatePath(file_path, &fs, path) < 0 || !fs) &&
+      (fsdevTranslatePath("sdmc:/switch/rex_crash.log", &fs, path) < 0 || !fs)) {
+    return;
+  }
+  fsFsCreateFile(fs, path, 0, 0);
+  FsFile f;
+  if (R_FAILED(fsFsOpenFile(fs, path, FsOpenMode_Write | FsOpenMode_Append, &f))) {
+    return;
+  }
+  s64 size = 0;
+  fsFileGetSize(&f, &size);
+  fsFileWrite(&f, size, data, len, FsWriteOption_Flush);
+  fsFileClose(&f);
+}
+
+}
+
+extern "C" __attribute__((weak)) const char* RexSwitchStderrRecent(size_t* len);
+
+extern "C" const char* RexAppBuildStamp(void);
+extern "C" int RexCrashCurrentGuestBacktrace(uint32_t* out_addrs, int max_frames);
+
+extern "C" void RexSwitchClocksOnFatal(void);
+
+extern "C" void RexSwitchCrashLog(const char* reason, const ThreadExceptionDump* ctx,
+                                  uint64_t stack, uint64_t pc) {
+  static std::atomic_flag busy = ATOMIC_FLAG_INIT;
+  if (busy.test_and_set()) {
+    return;
+  }
+  static CrashBuf b;
+  b.len = 0;
+
+  const uint64_t base = reinterpret_cast<uint64_t>(&_start);
+  uint64_t text_lo = base, text_hi = base;
+  MemoryInfo mi;
+  if (QueryReadable(base, 4, &mi)) {
+    text_lo = mi.addr;
+    text_hi = mi.addr + mi.size;
+  }
+  u64 tid = 0;
+  svcGetThreadId(&tid, CUR_THREAD_HANDLE);
+
+  Append(b, "==== %s ====\n", reason ? reason : "?");
+  Append(b, "%s\n", RexAppBuildStamp());
+  Append(b, "thread %" PRIu64 ", image 0x%016" PRIx64 " (code up to 0x%016" PRIx64 ")\n", tid,
+         base, text_hi);
+  Append(b, "pc 0x%016" PRIx64 " = image+0x%" PRIx64 "\n", pc, pc - base);
+
+  if (ctx) {
+    const uint32_t esr = ctx->esr;
+    Append(b, "lr 0x%016" PRIx64 " = image+0x%" PRIx64 "\n", ctx->lr.x, ctx->lr.x - base);
+    Append(b, "esr 0x%08x (EC 0x%02x)  far 0x%016" PRIx64 "  error_desc 0x%x  pstate 0x%08x\n",
+           esr, esr >> 26, ctx->far.x, ctx->error_desc, ctx->pstate);
+    if (QueryReadable(pc, 4, &mi) && (mi.perm & Perm_X)) {
+      Append(b, "instruction 0x%08x\n", *reinterpret_cast<const uint32_t*>(pc));
+    }
+    MemoryInfo fm;
+    u32 page_info = 0;
+    if (R_SUCCEEDED(svcQueryMemory(&fm, &page_info, ctx->far.x))) {
+      Append(b,
+             "far in region 0x%016" PRIx64 "+0x%" PRIx64 " type 0x%x permissions 0x%x\n",
+             fm.addr, fm.size, fm.type, fm.perm);
+    }
+    const uint64_t gm = reinterpret_cast<uint64_t>(RexGmBase());
+    if (gm && ctx->far.x >= gm && ctx->far.x < gm + RexGmSize()) {
+      Append(b, "far inside the guest memory: 0x%08" PRIx64 "\n", ctx->far.x - gm);
+    }
+    for (int i = 0; i < 29; ++i) {
+      Append(b, "x%-2d 0x%016" PRIx64 "%s", i, ctx->cpu_gprs[i].x, (i % 3 == 2) ? "\n" : "  ");
+    }
+    Append(b, "fp  0x%016" PRIx64 "  sp  0x%016" PRIx64 "\n", ctx->fp.x, ctx->sp.x);
+  }
+
+  Append(b, "frame chain:\n");
+  uint64_t frame = ctx ? ctx->fp.x : stack;
+  for (int i = 0; i < 40 && (frame & 7) == 0 && QueryReadable(frame, 16, &mi); ++i) {
+    const uint64_t next = reinterpret_cast<const uint64_t*>(frame)[0];
+    const uint64_t ret = reinterpret_cast<const uint64_t*>(frame)[1];
+    if (ret >= text_lo && ret < text_hi) {
+      Append(b, "  #%02d image+0x%" PRIx64 "\n", i, ret - base);
+    } else {
+      Append(b, "  #%02d 0x%016" PRIx64 "\n", i, ret);
+    }
+    if (next <= frame) {
+      break;
+    }
+    frame = next;
+  }
+
+  ScanStack(b, ctx ? ctx->sp.x : stack, base, text_lo, text_hi);
+  {
+    uint32_t guest_frames[24];
+    const int n_guest = RexCrashCurrentGuestBacktrace(guest_frames, 24);
+    if (n_guest > 0) {
+      Append(b, "guest backtrace (PPC LR + stack):\n");
+      for (int i = 0; i < n_guest; ++i) {
+        Append(b, "  #%02d 0x%08x\n", i, guest_frames[i]);
+      }
+    }
+  }
+  Append(b, "\n");
+  WriteCrashFile(b.data, b.len);
+  size_t recent_len = 0;
+  const char* recent = RexSwitchStderrRecent ? RexSwitchStderrRecent(&recent_len) : nullptr;
+  if (recent && recent_len) {
+    static const char kHead[] = "==== stderr before the crash (kept in memory: logging is off) ====\n";
+    WriteCrashFile(kHead, sizeof(kHead) - 1);
+    WriteCrashFile(recent, recent_len);
+    WriteCrashFile("\n", 1);
+  }
+  static char tail[12288];
+  const size_t tail_len = RexLogUnwrittenTail(tail, sizeof(tail));
+  if (tail_len) {
+    static const char kHead[] = "log lines not yet in the log file (newest last):\n";
+    WriteCrashFile(kHead, sizeof(kHead) - 1);
+    WriteCrashFile(tail, tail_len);
+    WriteCrashFile("\n", 1);
+  }
+  RexSwitchClocksOnFatal();
+  busy.clear();
+}
+
+extern "C" __attribute__((weak, visibility("hidden"))) const int32_t __start_rex_spec_load[];
+extern "C" __attribute__((weak, visibility("hidden"))) const int32_t __stop_rex_spec_load[];
+
+namespace rex::arch {
+
+static_assert(sizeof(vec128_t) == 16, "vec128_t is no longer 16 bytes");
+static_assert(sizeof(FpuRegister) == 16, "FpuRegister is no longer 16 bytes");
+
+namespace {
+
+constexpr size_t kMaxHandlerCount = 8;
+std::pair<ExceptionHandler::Handler, void*> handlers_[kMaxHandlerCount];
+
+constexpr uint32_t kEsrEcShift = 26;
+constexpr uint32_t kEcDataAbortMask = 0b111110;
+constexpr uint32_t kEcDataAbort = 0b100100;
+constexpr uint32_t kEcUnknown = 0x00;
+
+bool InGuestWindow(uint64_t addr) {
+  const uint8_t* base = RexGmBase();
+  if (!base) {
+    return false;
+  }
+  const uint64_t b = reinterpret_cast<uint64_t>(base);
+  return addr >= b && addr < b + RexGmSize();
+}
+
+constexpr uint32_t kHotReadThreshold = 1;
+struct HotReadEntry {
+  std::atomic<uint32_t> page{0};
+  std::atomic<uint32_t> count{0};
+};
+HotReadEntry g_hot_reads[4096];
+
+void NoteWatchedRead(uint64_t far) {
+  auto hook = g_rex_hot_read_hook;
+  if (!hook) {
+    return;
+  }
+  if (kHotReadThreshold <= 1) {
+    if (hook(far)) {
+      __atomic_fetch_add(&g_rex_hot_read_unwatches, 1, __ATOMIC_RELAXED);
+    }
+    return;
+  }
+  const uint64_t page = far >> 12;
+  HotReadEntry& e = g_hot_reads[(page ^ (page >> 12)) & 4095];
+  const uint32_t tag = static_cast<uint32_t>(page);
+  if (e.page.load(std::memory_order_relaxed) != tag) {
+    e.page.store(tag, std::memory_order_relaxed);
+    e.count.store(1, std::memory_order_relaxed);
+    return;
+  }
+  if (e.count.fetch_add(1, std::memory_order_relaxed) + 1 < kHotReadThreshold) {
+    return;
+  }
+  e.count.store(0, std::memory_order_relaxed);
+  if (hook(far)) {
+    __atomic_fetch_add(&g_rex_hot_read_unwatches, 1, __ATOMIC_RELAXED);
+  }
+}
+
+bool EmulateViaShadow(ThreadExceptionDump* ctx) {
+  const uint32_t insn = *reinterpret_cast<const uint32_t*>(ctx->pc.x);
+  RexAccess acc;
+  if (!RexDecodeAccess(ctx, insn, &acc)) {
+    return false;
+  }
+  const size_t total = static_cast<size_t>(acc.bytes) * (acc.rt2 != 0xFF ? 2 : 1);
+  void* ini = RexGmShadowFor(acc.address);
+  void* end = RexGmShadowFor(acc.address + total - 1);
+  if (!ini || !end || static_cast<uint8_t*>(end) != static_cast<uint8_t*>(ini) + total - 1) {
+    return false;
+  }
+  RexEmulateAccess(ctx, &acc, ini);
+  ctx->pc.x += 4;
+  return true;
+}
+
+void FillContext(HostThreadContext& tc, const ThreadExceptionDump* ctx) {
+  for (int i = 0; i < 29; ++i) {
+    tc.x[i] = ctx->cpu_gprs[i].x;
+  }
+  tc.x[29] = ctx->fp.x;
+  tc.x[30] = ctx->lr.x;
+  tc.sp = ctx->sp.x;
+  tc.pc = ctx->pc.x;
+  tc.pstate = ctx->pstate;
+
+  uint64_t fpsr = 0, fpcr = 0;
+  __asm__ volatile("mrs %0, fpsr\n mrs %1, fpcr" : "=r"(fpsr), "=r"(fpcr));
+  tc.fpsr = static_cast<uint32_t>(fpsr);
+  tc.fpcr = static_cast<uint32_t>(fpcr);
+
+  for (int i = 0; i < 32; ++i) {
+    std::memcpy(&tc.v[i], &ctx->fpu_gprs[i], sizeof(vec128_t));
+  }
+}
+
+void WriteBack(const Exception& ex, const HostThreadContext& tc, ThreadExceptionDump* ctx) {
+  uint32_t xm = ex.modified_x_registers();
+  while (xm) {
+    const unsigned i = static_cast<unsigned>(__builtin_ctz(xm));
+    xm &= xm - 1;
+    if (i < 29) {
+      ctx->cpu_gprs[i].x = tc.x[i];
+    } else if (i == 29) {
+      ctx->fp.x = tc.x[29];
+    } else {
+      ctx->lr.x = tc.x[30];
+    }
+  }
+  uint32_t vm = ex.modified_v_registers();
+  while (vm) {
+    const unsigned i = static_cast<unsigned>(__builtin_ctz(vm));
+    vm &= vm - 1;
+    std::memcpy(&ctx->fpu_gprs[i], &tc.v[i], sizeof(FpuRegister));
+  }
+  ctx->sp.x = tc.sp;
+  ctx->pc.x = tc.pc;
+  ctx->pstate = static_cast<u32>(tc.pstate);
+}
+
+struct SpecFaults {
+  std::atomic<uint32_t> skipped{0}, mapped{0};
+  uint32_t last = 0, before = 0;
+};
+SpecFaults g_spec_faults[256];
+
+bool SkipSpeculativeLoad(ThreadExceptionDump* ctx) {
+  const int32_t* const first = __start_rex_spec_load;
+  const int32_t* const last = __stop_rex_spec_load;
+  if (!first) return false;
+  for (const int32_t* e = first; e < last; ++e) {
+    if (reinterpret_cast<uint64_t>(e) + uint64_t(int64_t(*e)) != ctx->pc.x) continue;
+    SpecFaults& n = g_spec_faults[std::min<ptrdiff_t>(e - first, 255)];
+    n.before = n.last;
+    n.last = uint32_t(ctx->far.x - reinterpret_cast<uint64_t>(RexGmBase()));
+    if (InGuestWindow(ctx->far.x) && RexGmFaultIn(ctx->far.x)) {
+      n.mapped.fetch_add(1, std::memory_order_relaxed);
+      return true;
+    }
+    n.skipped.fetch_add(1, std::memory_order_relaxed);
+    const uint32_t insn = *reinterpret_cast<const uint32_t*>(ctx->pc.x);
+    if (const uint32_t t = insn & 31; t < 29) ctx->cpu_gprs[t].x = 0;
+    else if (t == 29) ctx->fp.x = 0;
+    else if (t == 30) ctx->lr.x = 0;
+    ctx->pc.x += 4;
+    return true;
+  }
+  return false;
+}
+
+[[noreturn]] void HandleSwitchException(ThreadExceptionDump* ctx) {
+  const uint64_t pc = ctx->pc.x;
+  const uint64_t far = ctx->far.x;
+  const uint32_t esr = ctx->esr;
+  const uint32_t ec = esr >> kEsrEcShift;
+  const bool data_abort = (ec & kEcDataAbortMask) == kEcDataAbort;
+  const bool is_write = data_abort && ((esr >> 6) & 1);
+  const bool in_window = data_abort && InGuestWindow(far);
+
+  if (data_abort && !is_write && SkipSpeculativeLoad(ctx)) {
+    RexResumeFromException(ctx);
+  }
+
+  if (data_abort && in_window) {
+    size_t long_value = 0x1000;
+    RexGmAccess access = REX_GM_NONE;
+    const bool has_permission =
+        RexGmQueryProtect(reinterpret_cast<uint8_t*>(far), &long_value, &access);
+
+    if (!is_write && has_permission && access == REX_GM_READ && EmulateViaShadow(ctx)) {
+      RexSwitchPerfCount(1);
+      if (g_rex_read_census) {
+        const uint64_t before = g_rex_hot_read_unwatches;
+        ++g_rex_read_census_total;
+        ReadCensusAdd(g_rex_read_pages, (far - reinterpret_cast<uint64_t>(RexGmBase())) >> 12);
+        ReadCensusAdd(g_rex_read_pcs, (ctx->pc.x - 4) - reinterpret_cast<uint64_t>(&_start));
+        NoteWatchedRead(far);
+        g_rex_read_census_unwatched += g_rex_hot_read_unwatches - before;
+      } else {
+        NoteWatchedRead(far);
+      }
+      RexResumeFromException(ctx);
+    }
+
+    if (RexGmFaultIn(far)) {
+      RexSwitchPerfCount(18);
+      RexResumeFromException(ctx);
+    }
+
+    if (!has_permission) {
+      constexpr size_t kPhysicalIni = 0x100000000ull;
+      constexpr size_t kPhysicalEnd = 0x120000000ull;
+      constexpr size_t kChunk = 0x400000;
+      size_t offset = 0;
+      if (RexGmWindowToOffset(far, &offset) && offset >= kPhysicalIni && offset < kPhysicalEnd) {
+        if (RexGmCommit(offset & ~(kChunk - 1), kChunk, REX_GM_WRITE) && RexGmFaultIn(far)) {
+          RexSwitchPerfCount(17);
+          RexResumeFromException(ctx);
+        }
+      }
+    }
+  }
+
+  HostThreadContext tc;
+  FillContext(tc, ctx);
+  Exception ex;
+  bool classified = true;
+  if (data_abort) {
+    ex.InitializeAccessViolation(&tc, far,
+                                 is_write ? Exception::AccessViolationOperation::kWrite
+                                          : Exception::AccessViolationOperation::kRead);
+  } else if (ec == kEcUnknown) {
+    ex.InitializeIllegalInstruction(&tc);
+  } else {
+    classified = false;
+  }
+
+  if (classified) {
+    for (size_t i = 0; i < kMaxHandlerCount && handlers_[i].first; ++i) {
+      if (!handlers_[i].first(&ex, handlers_[i].second)) {
+        continue;
+      }
+      WriteBack(ex, tc, ctx);
+
+      if (in_window && ctx->pc.x == pc) {
+        size_t len = 0x1000;
+        RexGmAccess a = REX_GM_NONE;
+        const bool ok = RexGmQueryProtect(reinterpret_cast<uint8_t*>(far), &len, &a);
+        const bool retryable = ok && (is_write ? a == REX_GM_WRITE : a != REX_GM_NONE);
+        if (!retryable) {
+          if (EmulateViaShadow(ctx)) {
+            RexSwitchPerfCount(3);
+            RexResumeFromException(ctx);
+          }
+          break;
+        }
+      }
+      RexSwitchPerfCount(2);
+      RexResumeFromException(ctx);
+    }
+  }
+
+  if (RexSwitchSehHandleFault(ctx)) {
+    RexSwitchPerfCount(4);
+    RexResumeFromException(ctx);
+  }
+
+  (void)far;
+  (void)esr;
+  RexSwitchCrashLog(data_abort ? "memory access fault" : "CPU exception", ctx,
+                    ctx->sp.x, pc);
+  diagAbortWithResult(MAKERESULT(Module_Libnx, 102));
+}
+
+}
+
+extern "C" void RexSpecLoadReport(FILE* f) {
+  static uint32_t seen[256][2];
+  const int32_t* const first = __start_rex_spec_load;
+  if (!first) return;
+  const size_t n = std::min<size_t>(size_t(__stop_rex_spec_load - first), 256);
+  uint32_t all = 0, mapped = 0, now[256][2];
+  for (size_t i = 0; i < n; ++i) {
+    const uint32_t s = g_spec_faults[i].skipped.load(std::memory_order_relaxed), m = g_spec_faults[i].mapped.load(std::memory_order_relaxed);
+    now[i][0] = s - seen[i][0];
+    now[i][1] = m - seen[i][1];
+    seen[i][0] = s;
+    seen[i][1] = m;
+    all += now[i][0];
+    mapped += now[i][1];
+  }
+  std::fprintf(f, "     look-aheads' reads (%zu in the program): %u could not be made, %u mapped a page\n", n, all, mapped);
+  for (int k = 0; k < 6; ++k) {
+    size_t top = 0;
+    for (size_t i = 1; i < n; ++i)
+      if (now[i][0] > now[top][0]) top = i;
+    if (!now[top][0]) break;
+    std::fprintf(f, "       pc image+0x%llx: %u, at guest %08X, %08X\n",
+                 (unsigned long long)(reinterpret_cast<uint64_t>(first + top) + uint64_t(int64_t(first[top])) - reinterpret_cast<uint64_t>(&_start)), now[top][0],
+                 g_spec_faults[top].last, g_spec_faults[top].before);
+    now[top][0] = 0;
+  }
+}
+
+extern "C" uint32_t RexSpecLoadSelfTest(void) {
+  if (!RexGmBase()) return 0xFFFFFFFFu;
+  uint32_t v = 0xFFFFFFFFu;
+  __asm__ __volatile__(
+      "1:\tldr %w0, [%1]\n\t.pushsection rex_spec_load, \"a\", %%progbits\n\t.balign 4\n\t.word 1b - .\n\t.popsection"
+      : "=r"(v)
+      : "r"(reinterpret_cast<const uint8_t*>(RexGmBase()) + 0xFFE00000u));
+  return v;
+}
+
+void ExceptionHandler::Install(Handler fn, void* data) {
+  for (size_t i = 0; i < kMaxHandlerCount; ++i) {
+    if (!handlers_[i].first) {
+      handlers_[i].first = fn;
+      handlers_[i].second = data;
+      return;
+    }
+  }
+  assert_always("Too many exception handlers installed");
+}
+
+void ExceptionHandler::Uninstall(Handler fn, void* data) {
+  for (size_t i = 0; i < kMaxHandlerCount; ++i) {
+    if (handlers_[i].first == fn && handlers_[i].second == data) {
+      for (; i < kMaxHandlerCount - 1; ++i) {
+        handlers_[i] = handlers_[i + 1];
+      }
+      handlers_[i].first = nullptr;
+      handlers_[i].second = nullptr;
+      break;
+    }
+  }
+}
+
+}
+
+
+namespace {
+
+struct NeonProbeState {
+  volatile bool stop = false;
+  const uint8_t* page = nullptr;
+  uint64_t iterations = 0;
+  uint64_t bad_iterations = 0;
+  uint64_t bad_regs[32] = {};
+  uint64_t duration_ns = 0;
+};
+
+uint32_t NeonProbeOnce(const uint8_t* page, const uint8_t* pat, uint8_t* out) {
+  uint32_t v;
+  __asm__ volatile(
+      "ldp q0, q1, [%[p], #0]\n"
+      "ldp q2, q3, [%[p], #32]\n"
+      "ldp q4, q5, [%[p], #64]\n"
+      "ldp q6, q7, [%[p], #96]\n"
+      "ldp q8, q9, [%[p], #128]\n"
+      "ldp q10, q11, [%[p], #160]\n"
+      "ldp q12, q13, [%[p], #192]\n"
+      "ldp q14, q15, [%[p], #224]\n"
+      "ldp q16, q17, [%[p], #256]\n"
+      "ldp q18, q19, [%[p], #288]\n"
+      "ldp q20, q21, [%[p], #320]\n"
+      "ldp q22, q23, [%[p], #352]\n"
+      "ldp q24, q25, [%[p], #384]\n"
+      "ldp q26, q27, [%[p], #416]\n"
+      "ldp q28, q29, [%[p], #448]\n"
+      "ldp q30, q31, [%[p], #480]\n"
+      "ldr %w[v], [%[a]]\n"
+      "stp q0, q1, [%[o], #0]\n"
+      "stp q2, q3, [%[o], #32]\n"
+      "stp q4, q5, [%[o], #64]\n"
+      "stp q6, q7, [%[o], #96]\n"
+      "stp q8, q9, [%[o], #128]\n"
+      "stp q10, q11, [%[o], #160]\n"
+      "stp q12, q13, [%[o], #192]\n"
+      "stp q14, q15, [%[o], #224]\n"
+      "stp q16, q17, [%[o], #256]\n"
+      "stp q18, q19, [%[o], #288]\n"
+      "stp q20, q21, [%[o], #320]\n"
+      "stp q22, q23, [%[o], #352]\n"
+      "stp q24, q25, [%[o], #384]\n"
+      "stp q26, q27, [%[o], #416]\n"
+      "stp q28, q29, [%[o], #448]\n"
+      "stp q30, q31, [%[o], #480]\n"
+      : [v] "=&r"(v)
+      : [p] "r"(pat), [a] "r"(page), [o] "r"(out)
+      : "memory", "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
+  return v;
+}
+
+void NeonProbeWaker(void* arg) {
+  auto* st = static_cast<NeonProbeState*>(arg);
+  uint32_t j = 0x5A5A0000;
+  while (!st->stop) {
+    ++j;
+    __asm__ volatile(
+        "dup v0.4s, %w[j]\n"
+        "dup v1.4s, %w[j]\n"
+        "dup v2.4s, %w[j]\n"
+        "dup v3.4s, %w[j]\n"
+        "dup v4.4s, %w[j]\n"
+        "dup v5.4s, %w[j]\n"
+        "dup v6.4s, %w[j]\n"
+        "dup v7.4s, %w[j]\n"
+        "dup v8.4s, %w[j]\n"
+        "dup v9.4s, %w[j]\n"
+        "dup v10.4s, %w[j]\n"
+        "dup v11.4s, %w[j]\n"
+        "dup v12.4s, %w[j]\n"
+        "dup v13.4s, %w[j]\n"
+        "dup v14.4s, %w[j]\n"
+        "dup v15.4s, %w[j]\n"
+        "dup v16.4s, %w[j]\n"
+        "dup v17.4s, %w[j]\n"
+        "dup v18.4s, %w[j]\n"
+        "dup v19.4s, %w[j]\n"
+        "dup v20.4s, %w[j]\n"
+        "dup v21.4s, %w[j]\n"
+        "dup v22.4s, %w[j]\n"
+        "dup v23.4s, %w[j]\n"
+        "dup v24.4s, %w[j]\n"
+        "dup v25.4s, %w[j]\n"
+        "dup v26.4s, %w[j]\n"
+        "dup v27.4s, %w[j]\n"
+        "dup v28.4s, %w[j]\n"
+        "dup v29.4s, %w[j]\n"
+        "dup v30.4s, %w[j]\n"
+        "dup v31.4s, %w[j]\n"
+        :
+        : [j] "r"(j)
+        : "v0", "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "v11", "v12", "v13", "v14", "v15", "v16", "v17", "v18", "v19", "v20", "v21", "v22", "v23", "v24", "v25", "v26", "v27", "v28", "v29", "v30", "v31");
+    svcSleepThread(20000);
+  }
+}
+
+void NeonProbeWorker(void* arg) {
+  auto* st = static_cast<NeonProbeState*>(arg);
+  alignas(16) uint32_t pat[128];
+  alignas(16) uint32_t out[128];
+  const uint64_t t0 = armTicksToNs(armGetSystemTick());
+  for (uint64_t i = 0; !st->stop; ++i) {
+    for (uint32_t k = 0; k < 128; ++k) {
+      pat[k] = static_cast<uint32_t>(i) * 0x9E3779B1u + k * 0x85EBCA77u + 1;
+    }
+    NeonProbeOnce(st->page, reinterpret_cast<const uint8_t*>(pat), reinterpret_cast<uint8_t*>(out));
+    ++st->iterations;
+    if (std::memcmp(pat, out, sizeof(pat)) != 0) {
+      ++st->bad_iterations;
+      for (int r = 0; r < 32; ++r) {
+        if (std::memcmp(pat + r * 4, out + r * 4, 16) != 0) {
+          ++st->bad_regs[r];
+        }
+      }
+    }
+    if (armTicksToNs(armGetSystemTick()) - t0 > 3000000000ull) {
+      break;
+    }
+  }
+  st->duration_ns = armTicksToNs(armGetSystemTick()) - t0;
+}
+
+void NeonProbePhase(const uint8_t* page, uint32_t fix, FILE* log) {
+  g_rex_exc_neon_fix = fix;
+  NeonProbeState st;
+  st.page = page;
+  Thread waker, worker;
+  const int core = 2;
+  if (R_FAILED(threadCreate(&waker, NeonProbeWaker, &st, nullptr, 0x10000, 0x20, core)) ||
+      R_FAILED(threadCreate(&worker, NeonProbeWorker, &st, nullptr, 0x10000, 0x2C, core))) {
+    std::fprintf(log, "fix=%u: threadCreate failed\n", fix);
+    return;
+  }
+  threadStart(&worker);
+  threadStart(&waker);
+  threadWaitForExit(&worker);
+  st.stop = true;
+  threadWaitForExit(&waker);
+  threadClose(&worker);
+  threadClose(&waker);
+  std::fprintf(log, "fix=%u: %" PRIu64 " emulated reads in %" PRIu64 " ms, %" PRIu64
+               " with NEON corrupted\n", fix, st.iterations, st.duration_ns / 1000000,
+               st.bad_iterations);
+  for (int r = 0; r < 32; ++r) {
+    if (st.bad_regs[r]) {
+      std::fprintf(log, "  q%-2d corrupted %" PRIu64 " times\n", r, st.bad_regs[r]);
+    }
+  }
+}
+
+}
+
+extern "C" void RexSwitchNeonProbe(void) {
+  char path[FS_MAX_PATH];
+  std::snprintf(path, sizeof(path), "%sneon_probe.flag", RexSwitchLogDir());
+  FILE* flag = std::fopen(path, "r");
+  if (!flag) {
+    return;
+  }
+  std::fclose(flag);
+  std::snprintf(path, sizeof(path), "%sneon_probe.log", RexSwitchLogDir());
+  FILE* log = std::fopen(path, "w");
+  if (!log) {
+    return;
+  }
+  uint8_t* base = RexGmBase();
+  uint8_t* page = base ? base + 0x9FFF0000u : nullptr;
+  size_t offset = 0;
+  if (!page || !RexGmWindowToOffset(reinterpret_cast<uint64_t>(page), &offset) ||
+      !RexGmCommit(offset & ~size_t(0xFFF), 0x1000, REX_GM_WRITE)) {
+    std::fprintf(log, "could not commit the probe page\n");
+    std::fclose(log);
+    return;
+  }
+  (void)*reinterpret_cast<volatile uint32_t*>(page);
+  if (!RexGmProtect(page, 0x1000, REX_GM_READ, nullptr)) {
+    std::fprintf(log, "could not watch the probe page\n");
+    std::fclose(log);
+    return;
+  }
+  const uint32_t saved = g_rex_exc_neon_fix;
+  NeonProbePhase(page, 0, log);
+  NeonProbePhase(page, 1, log);
+  g_rex_exc_neon_fix = saved;
+  RexGmProtect(page, 0x1000, REX_GM_WRITE, nullptr);
+  std::fclose(log);
+}
+
+extern "C" void __libnx_exception_handler(ThreadExceptionDump* ctx) {
+  rex::arch::HandleSwitchException(ctx);
+}
+
+#endif

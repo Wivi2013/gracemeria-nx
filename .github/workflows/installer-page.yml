@@ -1,0 +1,63 @@
+name: Installer page
+
+# Puts the browser installer on GitHub Pages with the prebuilt parts of the newest release (tools/payload/publish_pages.py).
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - installer/**
+      - tools/payload/check_payload.py
+      - tools/payload/publish_pages.py
+      - tools/payload/stage_pages.py
+      - .github/workflows/installer-page.yml
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ${{ github.event_name == 'release' && 'ac6-installer-release' || 'ac6-installer-page' }}
+  cancel-in-progress: true
+
+jobs:
+  # A release runs on its tag, which may not deploy to Pages: start this workflow again on main.
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the deployment on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run installer-page.yml --repo "$GITHUB_REPOSITORY" --ref main
+
+  build:
+    if: github.event_name != 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stage the page and the newest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/payload/publish_pages.py "$GITHUB_REPOSITORY" _site
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gracemeria-NX: build Ace Combat 6 for the Switch</title>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="instruments" aria-hidden="true">
+  <svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" fill="none" stroke="#7dff8a" stroke-width="2" opacity=".55">
+    <g transform="rotate(-4 500 500)">
+      <path d="M300 300h70v10M630 300h70v10M310 400h70M620 400h70"/>
+      <path d="M260 500h170M570 500h170" stroke-width="2.5"/>
+      <path d="M310 600h70v-10M620 600h70v-10M300 700h70v-10M630 700h70v-10" stroke-dasharray="12 8"/>
+    </g>
+    <path d="M480 500h14l6 8 6-8h14" stroke-width="2.5"/>
+    <circle cx="500" cy="500" r="3" fill="#7dff8a"/>
+  </svg>
+  <div class="tape"><span>33</span><span>34</span><b>350</b><span>01</span><span>02</span></div>
+  <div class="gauge spd"><small>SPD</small><span id="spd">0</span></div>
+  <div class="gauge alt"><small>ALT</small><span id="alt">0</span></div>
+</div>
+
+<main class="wrap">
+  <header>
+    <h1>Ace Combat 6 <em>Fires of Liberation</em> <span>for the Nintendo Switch</span></h1>
+    <p class="lede">Make the Switch version of Ace Combat 6 from your own copy of the Xbox 360 game, right here in your
+      browser. Your files never leave your computer: nothing is uploaded.</p>
+    <div class="facts"><span><b>Needs</b> your USA disc image (.iso) and its title update 2</span><span><b>Runs</b> in Chrome or Edge on a computer</span><span><b>Gives</b> the files for your SD card</span></div>
+  </header>
+
+  <p class="error" id="browser" hidden>This page needs Chrome or Edge on a computer: it saves large files with a browser feature other browsers don't have.</p>
+
+  <section class="steps">
+    <article class="step active" id="s1">
+      <div class="card">
+        <span class="no"><b>1</b></span>
+        <span class="tag">OBJECTIVE 1</span>
+        <h2>Your copy of the game</h2>
+        <p>Pick your Ace Combat 6 disc image (<code>.iso</code>). The page checks that it is the USA version the port is made for.</p>
+        <div class="drop" id="disc-drop" role="button" tabindex="0">Drop your disc image here, or click to pick it<small>It stays on this computer</small></div>
+        <div class="found" id="disc-found" hidden><span class="tick" aria-hidden="true">LOCK</span><div><b>Ace Combat 6: Fires of Liberation</b><br><span class="note" id="disc-note"></span> <button class="change" data-pick="disc">change</button></div></div>
+        <p class="error" id="disc-error" role="alert" hidden></p>
+        <input type="file" id="disc-input" accept=".iso" hidden>
+      </div>
+    </article>
+
+    <article class="step locked" id="s2">
+      <div class="card">
+        <span class="no"><b>2</b></span>
+        <span class="tag">OBJECTIVE 2</span>
+        <h2>Your title update</h2>
+        <p>Pick the title update 2 package (v2.0.8) for your disc. It is the file your Xbox 360 downloads into
+          <code>Content/0000000000000000/4E4D07D1/000B0000</code>.</p>
+        <div class="drop" id="tu-drop" role="button" tabindex="0">Drop your title update here, or click to pick it<small>It stays on this computer</small></div>
+        <div class="found" id="tu-found" hidden><span class="tick" aria-hidden="true">LOCK</span><div><b>Title update 2 (v2.0.8)</b><br><span class="note" id="tu-note"></span> <button class="change" data-pick="tu">change</button></div></div>
+        <p class="error" id="tu-error" role="alert" hidden></p>
+        <input type="file" id="tu-input" hidden>
+      </div>
+    </article>
+
+    <article class="step locked" id="s3">
+      <div class="card">
+        <span class="no"><b>3</b></span>
+        <span class="tag">OBJECTIVE 3</span>
+        <h2>Build it for the Switch</h2>
+        <p id="build-intro">Your browser turns the game's Xbox 360 code into code for the Switch and puts it together with
+          the port. This takes about 8 minutes on a fast computer and longer on others. Keep this tab open meanwhile.</p>
+        <p class="note" id="build-state" aria-live="polite">Checking for a build…</p>
+        <div class="actions"><button class="btn" id="build-start" disabled>Start building</button></div>
+        <div id="build-progress" hidden>
+          <ul class="tasks" id="tasks"></ul>
+          <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bar"></i></div>
+          <p class="note" id="build-note">Keep this tab open.</p>
+          <div class="actions"><button class="change" id="build-cancel">cancel</button></div>
+        </div>
+        <div class="found" id="build-found" hidden><span class="tick" aria-hidden="true">LOCK</span><div><b id="build-title">Built</b><br><span class="note" id="build-detail"></span></div></div>
+        <p class="error" id="build-error" role="alert" hidden></p>
+      </div>
+    </article>
+
+    <article class="step locked" id="s4">
+      <div class="card">
+        <span class="no"><b>4</b></span>
+        <span class="tag">OBJECTIVE 4</span>
+        <h2>Put it on your SD card</h2>
+        <p>Write the files straight to your SD card, or save one zip to copy over later. Either way it is about
+          <span id="out-size">6 GB</span>. If the port is already on the card, its settings file <code>ac6.toml</code> is replaced.</p>
+        <div class="actions">
+          <button class="btn" id="write-sd" disabled>Write to SD card</button>
+          <button class="btn" id="write-zip" disabled>Save as zip</button>
+        </div>
+        <div id="write-progress" hidden>
+          <div class="bar"><i id="write-bar"></i></div>
+          <p class="note" id="write-note"></p>
+        </div>
+        <p class="error" id="write-error" role="alert" hidden></p>
+        <ol class="howto" id="howto" hidden>
+          <li>If you saved a zip, unzip it and copy the <code>switch</code> folder to the root of your SD card.</li>
+          <li>On the Switch, hold <b>R</b> while you start any installed game, so the Homebrew Menu opens with the game's full memory.</li>
+          <li>Pick Ace Combat 6. The first start takes a little longer.</li>
+        </ol>
+      </div>
+    </article>
+  </section>
+
+  <footer>
+    A fan project, not made or endorsed by Bandai Namco Entertainment. Ace Combat is a trademark of Bandai Namco
+    Entertainment Inc. The port is <a href="https://github.com/Wivi2013/gracemeria-nx">free software</a> under the GPL-3.0. You need your own copy of the game: this site
+    contains none of it, and nothing you pick is uploaded.
+  </footer>
+</main>
+</body>
+</html>

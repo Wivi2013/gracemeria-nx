@@ -1,0 +1,10 @@
+# gracemeria-nx: named functions and function boundaries written by hand, with their evidence (updated image).
+[functions]
+# First codegen: "target not in any function". Leaf thunks with no .pdata entry, each after its neighbour's blr or branch:
+"0x8236A440" = { end = 0x8236A448 }
+"0x8236A448" = { end = 0x8236A450 }
+"0x8236A450" = { end = 0x8236A458 }
+"0x8233E2E8" = { end = 0x8233E2F4 }
+"0x8233EC90" = { end = 0x8233EC9C }
+"0x823AFAD8" = { }  # AddRef through an adjusted this (from 0x823AF774)
+"0x823BAED0" = { end = 0x823BAED8 }
