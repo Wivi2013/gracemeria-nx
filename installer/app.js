@@ -1,9 +1,10 @@
-import { ROOT, bytesEntry, readDisc, readTitleUpdate, writeDirectory, writeZip } from './core.js';
+import { ROOT, bytesEntry, readDisc, readDlc, readTitleUpdate, writeDirectory, writeZip } from './core.js';
+import { customIcon, withIcon } from './icon.js';
 import * as builder from './builder.js';
 import { downloadSize, loadRelease } from './release.js';
 
 const $ = (id) => document.getElementById(id);
-const state = { release: null, disc: null, update: null, built: null, busy: false };
+const state = { release: null, disc: null, update: null, built: null, dlc: [], icon: null, busy: false };
 const canSave = 'showDirectoryPicker' in window && 'showSaveFilePicker' in window;
 
 const gb = (bytes) => (bytes / 1e9).toFixed(1) + ' GB';
@@ -14,6 +15,7 @@ function fail(where, error) {
   box.hidden = !error;
 }
 
+const sizeOf = (list) => list.reduce((sum, { size }) => sum + size, 0);
 const builtSize = () => [...(state.built?.values() ?? [])].reduce((sum, bytes) => sum + bytes.length, 0);
 
 function stage() {
@@ -34,39 +36,41 @@ function refresh() {
     el.classList.toggle('finished', finished[i]);
     el.classList.toggle('locked', !active[i] && !finished[i]);
   });
+  $('extras').classList.toggle('active', Boolean(state.disc));
+  $('extras').classList.toggle('locked', !state.disc);
   $('spd').textContent = [0, 180, 360, 540, 720][s];
   $('alt').textContent = [0, 1600, 6400, 12400, 24000][s];
   $('build-start').disabled = !state.release || !state.update || Boolean(state.busy) || Boolean(state.built);
   $('write-sd').disabled = $('write-zip').disabled = !state.built || !canSave || Boolean(state.busy);
-  if (state.disc) $('out-size').textContent = gb(state.disc.size + builtSize());
+  if (state.disc) $('out-size').textContent = gb(state.disc.size + builtSize() + sizeOf(state.dlc));
 }
 
-function picker(kind, read) {
+// `read` gets every file that was picked. The optional parts can change until the files are written.
+function picker(kind, read, optional = false) {
   const drop = $(kind + '-drop');
   const input = $(kind + '-input');
-  const take = async (file) => {
-    if (!file || state.busy) return;
+  const prompt = drop.innerHTML;
+  const take = async (files) => {
+    if (!files.length || (optional ? state.busy === 'write' : state.busy)) return;
     fail(kind);
-    drop.textContent = 'Checking ' + file.name + '…';
+    drop.textContent = 'Checking ' + (files.length === 1 ? files[0].name : files.length + ' files') + '…';
     try {
-      await read(file);
+      await read(files);
     } catch (error) {
       fail(kind, error);
     }
-    drop.innerHTML = kind === 'disc'
-      ? 'Drop your disc image here, or click to pick it<small>It stays on this computer</small>'
-      : 'Drop your title update here, or click to pick it<small>It stays on this computer</small>';
+    drop.innerHTML = prompt;
     refresh();
   };
   drop.addEventListener('click', () => input.click());
   drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); take(e.dataTransfer.files[0]); });
-  input.addEventListener('change', () => { take(input.files[0]); input.value = ''; });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); take([...e.dataTransfer.files]); });
+  input.addEventListener('change', () => { take([...input.files]); input.value = ''; });
 }
 
-picker('disc', async (file) => {
+picker('disc', async ([file]) => {
   const disc = await readDisc(file);
   state.disc = disc;
   forgetBuild();
@@ -78,7 +82,7 @@ picker('disc', async (file) => {
   show('tu-drop', !state.update);
 });
 
-picker('tu', async (file) => {
+picker('tu', async ([file]) => {
   const update = await readTitleUpdate(file, state.disc);
   state.update = update;
   forgetBuild();
@@ -86,6 +90,35 @@ picker('tu', async (file) => {
   show('tu-drop', false);
   show('tu-found', true);
 });
+
+function extra(kind, read, clear) {
+  const chosen = (on) => { show(kind + '-drop', !on); show(kind + '-found', on); };
+  picker(kind, async (files) => { await read(files); chosen(true); }, true);
+  $(kind + '-change').addEventListener('click', () => $(kind + '-input').click());
+  $(kind + '-remove').addEventListener('click', () => {
+    if (state.busy === 'write') return;
+    clear();
+    fail(kind);
+    chosen(false);
+    refresh();
+  });
+}
+
+extra('dlc', async (files) => {
+  state.dlc = await readDlc(files);
+  $('dlc-title').textContent = files.length === 1 ? '1 DLC package' : files.length + ' DLC packages';
+  $('dlc-note').textContent = (sizeOf(state.dlc) / 1e6).toFixed(1) + ' MB · goes to dlc/';
+}, () => { state.dlc = []; });
+
+extra('icon', async ([file]) => {
+  const icon = await customIcon(file);
+  state.icon = icon.jpeg;
+  URL.revokeObjectURL($('icon-preview').src);
+  $('icon-preview').src = URL.createObjectURL(new Blob([icon.jpeg], { type: 'image/jpeg' }));
+  $('icon-title').textContent = file.name;
+  $('icon-note').textContent = icon.width + '×' + icon.height + (icon.cropped ? ', cut to a square from the middle' : '') +
+    (icon.small ? '. This is smaller than 256×256, so it will look blurry.' : '');
+}, () => { state.icon = null; });
 
 document.querySelectorAll('[data-pick]').forEach((button) => button.addEventListener('click', () => {
   if (state.busy) return;
@@ -148,8 +181,9 @@ $('build-start').addEventListener('click', async () => {
 });
 
 function entries() {
-  return [...state.disc.entries, ...state.update.entries, ...[...state.built].map(([path, bytes]) => bytesEntry(path, bytes)),
-    { path: ROOT + 'dlc', directory: true, size: 0 }];
+  const built = [...state.built].map(([path, bytes]) =>
+    bytesEntry(path, path === 'ac6.nro' && state.icon ? withIcon(bytes, state.icon) : bytes));
+  return [...state.disc.entries, ...state.update.entries, ...built, { path: ROOT + 'dlc', directory: true, size: 0 }, ...state.dlc];
 }
 
 async function write(kind) {

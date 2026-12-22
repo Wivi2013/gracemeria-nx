@@ -58,6 +58,10 @@ h1 span { display: block; margin-top: 8px; font: 400 .22em var(--mono); letter-s
 .found { display: flex; gap: 12px; align-items: center; }
 .tick { flex: none; height: 34px; width: 50px; display: grid; place-items: center; border: 2px solid var(--red); color: var(--red); font: 12px var(--mono); }
 .found b { font-weight: 600; }
+.extra { margin-top: 16px; }
+.extra .note { margin: 8px 0 0; }
+.found img { flex: none; border: 2px solid var(--red); }
+.note a { color: var(--g); }
 .change { background: none; border: 0; color: var(--g); font: 13px var(--mono); text-decoration: underline; cursor: pointer; padding: 0; margin-left: 6px; }
 .error { color: #ffb3ad; background: rgba(60,8,4,.6); border-left: 3px solid var(--red); padding: 8px 12px; margin: 10px 0 0; font-size: 14.5px; }
 

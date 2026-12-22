@@ -19,6 +19,10 @@ recompiled to run specifically on the Switch. This port has DLC support and runs
 
   2.1: The page shows your disc's media ID. Attach the Title Update 2 package for that media ID (`TU_174Q1UH_0000010000000.00000000000G8` for the USA disc, found in `Content/0000000000000000/4E4D07D1/000B0000/` on your Xbox 360).
 
+  2.2: Optional: attach your DLC packages too, and the installer copies them to the `dlc` folder.
+
+  2.3: Optional: add a nice icon for your game from [SteamGridDB](https://www.steamgriddb.com/search/icons?term=ace+combat+6) to make it look nice on your home page.
+
 3: Press `Start building` then let the browser do its thing. It builds the port from your own files, right there on your computer: nothing gets uploaded. It takes about 8 minutes on a fast computer (32 GB of RAM recommended, it uses around 10 GB). Keep the tab open.
 
   3.1: When it is done, press `Save as zip`.
@@ -62,7 +66,7 @@ These settings are changed at the time you apply and get saved on the configurat
 
 # DLC Support
 
-This port has support for all DLCs that are available for the 360 version of the game. You need to put your legally owned and dumped files inside `sdmc:/switch/gracemeria-nx/dlc`
+This port has support for all DLCs that are available for the 360 version of the game. The installer page can copy them for you, or you can put your legally owned and dumped files inside `sdmc:/switch/gracemeria-nx/dlc` yourself.
 The game automatically detects the DLCs installed in that folder and installs them the next time you boot it.
 
 These are the packages the port was tested with and their file names, which is handy to identify them:

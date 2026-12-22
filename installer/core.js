@@ -1,7 +1,7 @@
 import { chunks, listFiles, readFile } from './xdvdfs.js';
 import { ZipWriter } from './zip64.js';
 import { readXexHeader } from './xex.js';
-import { CONTENT_TITLE_UPDATE, readStfsFiles, readStfsHeader } from './stfs.js';
+import { CONTENT_MARKETPLACE, CONTENT_TITLE_UPDATE, readStfsFiles, readStfsHeader } from './stfs.js';
 
 export const ROOT = 'switch/gracemeria-nx/';
 const TITLE_ID = 0x4E4D07D1;
@@ -13,7 +13,7 @@ function validatePath(path) {
   for (const part of path.split('/')) {
     if (!part || /[<>:"\\|?*\u0000-\u001f\u007f]/u.test(part) || /[. ]$/u.test(part) ||
         /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(part)) {
-      throw new Error('The disc image contains a filename that cannot be written to an SD card.');
+      throw new Error('The file name ' + path + ' cannot be written to an SD card.');
     }
   }
   return path;
@@ -92,6 +92,21 @@ export async function readTitleUpdate(file, disc) {
     throw new Error('This is a different Ace Combat 6 title update. The port needs title update 2 (v2.0.8).');
   }
   return { entries: [bytesEntry('update/default.xexp', xexp)], xexp, mediaId: header.mediaId };
+}
+
+// The packages stay as they are: the port installs them from dlc when it starts.
+export async function readDlc(files) {
+  const names = new Set();
+  return Promise.all(files.map(async (file) => {
+    const header = await readStfsHeader(file);
+    if (!header || header.titleId !== TITLE_ID || header.contentType !== CONTENT_MARKETPLACE) {
+      throw new Error(file.name + ' is not an Ace Combat 6 DLC package.');
+    }
+    const key = validatePath(file.name).toLowerCase();
+    if (names.has(key)) throw new Error('Two DLC packages are named ' + file.name + '.');
+    names.add(key);
+    return fileEntry('dlc/' + file.name, file);
+  }));
 }
 
 export async function writeZip(entries, write, signal, onFile, onBytes) {

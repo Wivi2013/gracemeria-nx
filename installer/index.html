@@ -61,6 +61,28 @@
       </div>
     </article>
 
+    <article class="step locked" id="extras">
+      <div class="card">
+        <span class="no"><b>+</b></span>
+        <span class="tag">OPTIONAL</span>
+        <h2>DLC and menu icon</h2>
+        <p>Skip this if you like. You can also add or change these while the build runs, until you save the files.</p>
+        <div class="extra">
+          <div class="drop" id="dlc-drop" role="button" tabindex="0">Drop your DLC packages here, or click to pick them<small>As your Xbox 360 stores them. You can pick several at once.</small></div>
+          <div class="found" id="dlc-found" hidden><span class="tick" aria-hidden="true">LOCK</span><div><b id="dlc-title"></b><br><span class="note" id="dlc-note"></span> <button class="change" id="dlc-change">change</button><button class="change" id="dlc-remove">remove</button></div></div>
+          <p class="error" id="dlc-error" role="alert" hidden></p>
+          <input type="file" id="dlc-input" multiple hidden>
+        </div>
+        <div class="extra">
+          <div class="drop" id="icon-drop" role="button" tabindex="0">Drop a menu icon here, or click to pick one<small>A square PNG or JPEG, best at 512×512. Without one you get the small icon from your game.</small></div>
+          <div class="found" id="icon-found" hidden><img id="icon-preview" alt="Your menu icon" width="72" height="72"><div><b id="icon-title"></b><br><span class="note" id="icon-note"></span> <button class="change" id="icon-change">change</button><button class="change" id="icon-remove">remove</button></div></div>
+          <p class="error" id="icon-error" role="alert" hidden></p>
+          <input type="file" id="icon-input" accept="image/png,image/jpeg,image/webp" hidden>
+          <p class="note">Need one? Look on <a href="https://www.steamgriddb.com/search/icons?term=ace+combat+6" target="_blank" rel="noopener noreferrer">SteamGridDB</a>, download it, then drop it here.</p>
+        </div>
+      </div>
+    </article>
+
     <article class="step locked" id="s3">
       <div class="card">
         <span class="no"><b>3</b></span>
