@@ -29,7 +29,8 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # DXC does not configure with the CMake 4 of newer images; this one has 3.31.
+    runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
@@ -71,10 +72,10 @@ jobs:
         run: |
           set -euo pipefail
           bash tools/toolchain/build_rexglue_wasm.sh "$RUNNER_TEMP/build-web" "$RUNNER_TEMP/toolchain"
-          bash tools/toolchain/build_llvm_wasm.sh "$RUNNER_TEMP/llvm-src" "$RUNNER_TEMP/build-llvm" "$RUNNER_TEMP/toolchain"
           bash tools/toolchain/build_dxc_wasm.sh "$RUNNER_TEMP/dxc-src" "$RUNNER_TEMP/build-dxc"
           bash tools/toolchain/build_shaders_wasm.sh "$RUNNER_TEMP/dxc-src" "$RUNNER_TEMP/build-dxc/wasm" \
             "$RUNNER_TEMP/spirv-cross-src" "$RUNNER_TEMP/build-shaders" "$RUNNER_TEMP/toolchain"
+          bash tools/toolchain/build_llvm_wasm.sh "$RUNNER_TEMP/llvm-src" "$RUNNER_TEMP/build-llvm" "$RUNNER_TEMP/toolchain"
 
       - name: Pack and publish
         env:
