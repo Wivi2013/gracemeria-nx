@@ -162,7 +162,7 @@ REXCVAR_DEFINE_BOOL(thread_semaphore_fast, true, "Threading",
                     "mutex at every wait and release, as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
-REXCVAR_DEFINE_BOOL(thread_event_pulse_exact, false, "Threading",
+REXCVAR_DEFINE_BOOL(thread_event_pulse_exact, true, "Threading",
                     "tekken6-nx (the Switch, with thread_event_address_wait): PulseEvent releases the threads waiting "
                     "on the event at that moment (manual reset: every one, auto reset: one) and leaves it unsignalled, "
                     "and does nothing with nobody waiting; SignalObjectAndWait counts the thread as waiting on the "

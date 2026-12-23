@@ -580,6 +580,7 @@ std::vector<Setting> MakeSettings(const std::string& file) {
   for (int i = 0; i < kMenuLanguages; ++i)
     languages.push_back(Q(kMenuLanguageNames[i], kMenuLanguageKeys[i]));
   add(T_LANGUAGE, "language", true, languages, 0, Tr(H_LANGUAGE));
+  add(T_REGION, "game_region", true, {Q("USA", "USA"), Q("Japan", "Japan")}, 0, Tr(H_REGION));
   {
     std::vector<Choice> caps{Q("Game", "Game")};
     for (int fps = 30; fps <= 60; fps += 5)

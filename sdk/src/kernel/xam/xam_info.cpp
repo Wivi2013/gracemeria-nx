@@ -22,6 +22,7 @@
 #include <rex/string.h>
 #include <rex/system/kernel_state.h>
 #include <rex/system/flags.h>
+#include <rex/system/gracemeria_language.h>
 #include <rex/system/user_module.h>
 #include <rex/system/xenumerator.h>
 #include <rex/system/xthread.h>
@@ -220,7 +221,16 @@ REXCVAR_DEFINE_BOOL(xam_region_from_language, false, "Kernel",
                     "(ds2-nx). false: 0xFFFF always, as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
+REXCVAR_DEFINE_STRING(game_region, "USA", "Kernel",
+                      "The side of Ace Combat 6's USA/Japan disc: USA (the text in your language, English voices) or Japan "
+                      "(Japanese voices too, and Japanese text when language is Japanese). Read at start")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
 uint32_t xeXGetGameRegion() {
+  static const bool japan = gracemeria::language::RegionIsJapan(REXCVAR_GET(game_region));
+  if (japan) {
+    return 0x0101u;
+  }
   static const bool by_language = REXCVAR_GET(xam_region_from_language);
   if (!by_language) {
     return 0xFFFFu;

@@ -57,12 +57,23 @@ Press L and + at the same time to open the menu. It has the following pages:
 
 | Page | Settings |
 | --- | --- |
-| General | Language, frame rate cap, rumble and its intensity, Xbox button layout |
+| General | Language, game region, frame rate cap, rumble and its intensity, Xbox button layout |
 | Graphics | Resolution, dynamic resolution, brightness, anti-aliasing |
 | Menu | Menu style, background opacity, the buttons that open it, FPS counter |
 | Achievements | The ones you unlocked |
 
 These settings are changed at the time you apply and get saved on the configuration file. So every time you open the game, it will be configured just as it was last time you played.
+
+# Languages
+
+The game plays in English, German, French, Italian, Spanish or Japanese. All of the text comes from your own disc.
+
+| Language | Text and subtitles | Voices |
+| --- | --- | --- |
+| English, German, French, Italian, Spanish | Set `Language` in the quick settings menu. `System` follows your console's language. | English |
+| Japanese | Set `Game region` to `Japan` and `Language` to `日本語`. | Japanese or English, chosen in the game's own options |
+
+Restart the game after changing either of them. A language the disc doesn't have is shown in English, and some words drawn into pictures stay in English.
 
 # DLC Support
 

@@ -282,6 +282,7 @@ set(RENUT_SOURCES
     src/renut_branch_thunks.cpp
     src/katamari_keys.cpp
     src/game_menu.cpp
+    src/game_language.cpp
     src/gamer_picture.cpp
     src/shader_prep_screen.cpp
     src/blur_small_alloc.cpp

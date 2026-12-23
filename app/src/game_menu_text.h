@@ -21,6 +21,7 @@ enum MenuText : int {
   T_MENUSTYLE, H_MENUSTYLE, C_STYLE_CLASSIC, C_STYLE_HUD, C_STYLE_MAP, C_STYLE_HANGAR, C_STYLE_COCKPIT, C_STYLE_LOCK,
   T_GLOBAL_RES, H_GLOBAL_RES, T_GLOBAL_DYN, H_GLOBAL_DYN, T_GLOBAL_AA, H_GLOBAL_AA,
   T_TAB_GENERAL, T_TAB_GRAPHICS, T_TAB_MENU, T_RUMBLE_INTENSITY, H_RUMBLE_INTENSITY, T_FPS_COUNTER, H_FPS_COUNTER,
+  T_REGION, H_REGION,
   kMenuTextCount
 };
 
@@ -112,6 +113,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "How strong the rumble is, 5 to 100 %. Changing it gives a short pulse on the controller.",
         "Frame rate counter",
         "Shows the frame rate in the top-left corner, in the menu style.",
+        "Game region",
+        "USA: English voices, text in your language. Japan: the game's Japanese side, with Japanese voices. For Japanese text, choose Japan here and 日本語 as the language.",
     },
     {
         "Paramètres", "Succès", "Commandes J%d",
@@ -195,6 +198,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "La force des vibrations, de 5 à 100 %. La modifier fait brièvement vibrer la manette.",
         "Compteur d'images",
         "Affiche la fréquence d'images en haut à gauche, dans le style du menu.",
+        "Région du jeu",
+        "USA : voix anglaises, texte dans votre langue. Japan : le côté japonais du jeu, avec les voix japonaises. Pour le texte japonais, choisissez Japan ici et 日本語 comme langue.",
     },
     {
         "Einstellungen", "Erfolge", "Steuerung S%d",
@@ -279,6 +284,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Wie stark die Vibration ist, 5 bis 100 %. Beim Ändern vibriert der Controller kurz.",
         "Bildratenanzeige",
         "Zeigt die Bildrate oben links an, im Stil des Menüs.",
+        "Spielregion",
+        "USA: englische Stimmen, Text in deiner Sprache. Japan: die japanische Seite des Spiels, mit japanischen Stimmen. Für japanischen Text hier Japan und als Sprache 日本語 wählen.",
     },
     {
         "Impostazioni", "Obiettivi", "Comandi G%d",
@@ -363,6 +370,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Quanto è forte la vibrazione, dal 5 al 100 %. Cambiandola il controller vibra brevemente.",
         "Contatore fotogrammi",
         "Mostra la frequenza dei fotogrammi in alto a sinistra, nello stile del menu.",
+        "Regione del gioco",
+        "USA: voci inglesi, testo nella tua lingua. Japan: il lato giapponese del gioco, con le voci giapponesi. Per il testo giapponese, scegli Japan qui e 日本語 come lingua.",
     },
     {
         "Ajustes", "Logros", "Controles J%d",
@@ -446,6 +455,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "La fuerza de la vibración, del 5 al 100 %. Al cambiarla, el mando vibra brevemente.",
         "Contador de fotogramas",
         "Muestra la tasa de fotogramas arriba a la izquierda, con el estilo del menú.",
+        "Región del juego",
+        "USA: voces en inglés, texto en tu idioma. Japan: el lado japonés del juego, con voces japonesas. Para el texto japonés, elige Japan aquí y 日本語 como idioma.",
     },
     {
         "Ustawienia", "Osiągnięcia", "Sterowanie G%d",
@@ -528,6 +539,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Jak silne są wibracje, od 5 do 100 %. Zmiana wywołuje krótką wibrację kontrolera.",
         "Licznik klatek",
         "Pokazuje liczbę klatek w lewym górnym rogu, w stylu menu.",
+        "Region gry",
+        "USA: angielskie głosy, tekst w twoim języku. Japan: japońska strona gry, z japońskimi głosami. Aby mieć japoński tekst, wybierz tu Japan, a jako język 日本語.",
     },
     {
         "Настройки", "Достижения", "Управление И%d",
@@ -610,6 +623,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "Насколько сильна вибрация, от 5 до 100 %. При изменении контроллер коротко вибрирует.",
         "Счётчик кадров",
         "Показывает частоту кадров в левом верхнем углу, в стиле меню.",
+        "Регион игры",
+        "USA: английская озвучка, текст на вашем языке. Japan: японская сторона игры с японской озвучкой. Для японского текста выберите здесь Japan, а язык - 日本語.",
     },
     {
         "Configurações", "Conquistas", "Controles J%d",
@@ -693,6 +708,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "A força da vibração, de 5 a 100 %. Ao alterá-la, o comando vibra brevemente.",
         "Contador de fotogramas",
         "Mostra a taxa de fotogramas no canto superior esquerdo, no estilo do menu.",
+        "Região do jogo",
+        "USA: vozes em inglês, texto no seu idioma. Japan: o lado japonês do jogo, com vozes japonesas. Para o texto japonês, escolha Japan aqui e 日本語 como idioma.",
     },
     {
         "設定", "実績", "P%d 操作",
@@ -768,6 +785,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "振動の強さ（5～100 %）。変更するとコントローラーが短く振動します。",
         "フレームレート表示",
         "左上にフレームレートをメニューのスタイルで表示します。",
+        "ゲームの地域",
+        "USA：音声は英語、文字は選んだ言語。Japan：ゲームの日本版、日本語音声が使えます。日本語の文字にするには、ここでJapan、言語で日本語を選んでください。",
     },
     {
         "설정", "도전 과제", "P%d 조작",
@@ -843,6 +862,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "진동의 세기(5~100 %). 바꾸면 컨트롤러가 짧게 진동합니다.",
         "프레임 레이트 표시",
         "왼쪽 위에 프레임 레이트를 메뉴 스타일로 표시합니다.",
+        "게임 지역",
+        "USA: 영어 음성, 선택한 언어의 텍스트. Japan: 게임의 일본판, 일본어 음성 사용 가능. 일본어 텍스트를 보려면 여기서 Japan, 언어에서 日本語를 선택하세요.",
     },
     {
         "设置", "成就", "P%d 操作",
@@ -915,6 +936,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "振动的强度，5% 至 100%。更改时手柄会短暂振动。",
         "帧率计数器",
         "以菜单风格在左上角显示帧率。",
+        "游戏区域",
+        "USA：英语语音，文字为所选语言。Japan：游戏的日版内容，可用日语语音。要显示日语文字，请在此选择 Japan，并将语言设为日本語。",
     },
     {
         "設定", "成就", "P%d 操作",
@@ -987,6 +1010,8 @@ inline const char* const kMenuTextTable[kMenuLanguages][kMenuTextCount] = {
         "震動的強度，5% 至 100%。變更時控制器會短暫震動。",
         "影格率計數器",
         "以選單風格在左上角顯示影格率。",
+        "遊戲區域",
+        "USA：英語語音，文字為所選語言。Japan：遊戲的日版內容，可用日語語音。要顯示日語文字，請在此選擇 Japan，並將語言設為日本語。",
     },
 };
 
