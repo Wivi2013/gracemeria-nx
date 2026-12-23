@@ -75,7 +75,7 @@ picker('disc', async ([file]) => {
   state.disc = disc;
   forgetBuild();
   if (state.update && state.update.mediaId !== disc.mediaId) state.update = null;
-  $('disc-note').textContent = 'Disc image, ' + gb(file.size) + ' · USA · media ID ' + disc.mediaId;
+  $('disc-note').textContent = 'Disc image, ' + gb(file.size) + ' · ' + disc.edition.name + ' · media ID ' + disc.mediaId;
   show('disc-drop', false);
   show('disc-found', true);
   show('tu-found', Boolean(state.update));

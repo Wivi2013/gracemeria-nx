@@ -12,8 +12,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-sys.path[:0] = [str(HERE), str(REPO / "tools"), str(REPO / "tools" / "clang_game")]
+sys.path[:0] = [str(HERE), str(REPO / "tools"), str(REPO / "tools" / "clang_game"), str(REPO / "tools" / "editions")]
 import clang_game  # noqa: E402
+import edition  # noqa: E402
 import pgo_activity  # noqa: E402
 from check_payload import object_members  # noqa: E402
 
@@ -291,6 +292,15 @@ class Payload:
         self.add("inputs/activity.json", data)
         self.add("inputs/codegen.partition.json", REPO / "app" / "generated" / "codegen.partition.json")
 
+    def editions(self):
+        """The other discs' files (tools/editions): the installer puts them over the ones above."""
+        for name in edition.EDITIONS:
+            made = edition.files(name, (self.root / "inputs/activity.json").read_text(),
+                                 (self.root / "obj/port.o").read_bytes())
+            for path, text in made.items():
+                if path == "symbols.json" or (self.root / path).is_file():
+                    self.add(f"editions/{name}/{path}", text)
+
     def documents(self):
         self.add("ac6.toml", REPO / "app" / "ac6.toml")
         # The variants the installer compiles and the console loads before the game; ac6.toml names the file.
@@ -336,6 +346,7 @@ def build(build_dir, out_zip, version, port_object=None, toolchain_id="unset"):
         payload.link(port_object)
         payload.inputs()
         payload.documents()
+        payload.editions()
         return pack(payload.root, out_zip, version, toolchain_id)
 
 
@@ -345,7 +356,7 @@ def main():
     parser.add_argument("--port-object", type=Path, required=True)
     parser.add_argument("--make-port-object", action="store_true", help="link the port object first")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--version", default="1.0.3")
+    parser.add_argument("--version", default="1.1.0")
     parser.add_argument("--toolchain", type=Path, required=True, help="ac6-toolchain.zip, whose id the payload names")
     args = parser.parse_args()
     if args.make_port_object:

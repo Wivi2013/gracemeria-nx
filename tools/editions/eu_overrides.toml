@@ -1,0 +1,13 @@
+
+# Only in the European program: a tail call's target that no table or .pdata entry names.
+"0x822F3578" = { end = 0x822F3594 }
+# Only pointers in the game's data lead to these (missed_functions.py). In the USA game the recompiler finds them itself.
+"0x82216DD0" = { end = 0x82216DE8 }  # data 0x820062B8 and 4 more
+"0x82218DC8" = { end = 0x82218E50 }  # data 0x82007638
+"0x82275248" = { end = 0x82275260 }  # data 0x8200858C
+"0x823AFDE8" = { end = 0x823AFE00 }  # data 0x8204CA88
+"0x823B81C0" = { end = 0x823B8234 }  # data 0x8204CCE0
+"0x823BBAF0" = { end = 0x823BBAF8 }  # data 0x8204CE60
+"0x823BDCE8" = { end = 0x823BDCF0 }  # data 0x8204CEA0, 0x8204CFA8
+"0x823BDD10" = { end = 0x823BDD18 }  # data 0x8204CE40, 0x8204CF48
+"0x823BDD28" = { end = 0x823BDD30 }  # data 0x8204CE6C, 0x8204CF74

@@ -10,7 +10,9 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "editions"))
 import build_payload  # noqa: E402
+from translate import symbol_names  # noqa: E402
 from check_payload import check  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -81,6 +83,22 @@ class BuildPayload(unittest.TestCase):
         stored = json.loads((self.tree / "payload.json").read_text())
         self.assertEqual(stored, self.manifest)
         self.assertEqual((stored["format"], stored["version"], stored["toolchain"]), (1, "1.0.3", "unset"))
+
+    def test_the_european_edition_replaces_files_of_the_payload(self):
+        folder = self.tree / "editions" / "eu"
+        names = json.loads((folder / "symbols.json").read_text())
+        self.assertEqual(names["821F15A8"], "821F1610")
+        self.assertEqual(len(set(names.values())), len(names))
+        used = {n[-8:] for n in symbol_names((self.tree / "obj" / "port.o").read_bytes())
+                if re.fullmatch(r"(__imp__)?sub_[0-9A-F]{8}", n)}
+        self.assertEqual(used, set(names))
+        files = [p.relative_to(folder) for p in folder.rglob("*") if p.is_file() and p.name != "symbols.json"]
+        self.assertGreater(len(files), 10)
+        for path in files:
+            with self.subTest(str(path)):
+                self.assertTrue((self.tree / path).is_file())
+                self.assertNotEqual((self.tree / path).read_bytes(), (folder / path).read_bytes())
+        self.assertIn("XT@823B68C8", (folder / "ac6.toml").read_text())
 
     def test_no_game_files(self):
         self.assertEqual(check(self.zip), [])

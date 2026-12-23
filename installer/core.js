@@ -5,8 +5,19 @@ import { CONTENT_MARKETPLACE, CONTENT_TITLE_UPDATE, readStfsFiles, readStfsHeade
 
 export const ROOT = 'switch/gracemeria-nx/';
 const TITLE_ID = 0x4E4D07D1;
-export const DISC_XEX = '6eefba42cdfe9121207e534d8d290009c98b1a8c60ae5334a33a4f15167cbbbc';
-export const UPDATE_XEXP = 'a1921839a1e15f4bc81666705dda51b8b8d7d1cd55965eaaf8f6e66fe9956dc7';
+// The discs the port is made for. xex: SHA-256 of the disc's default.xex, xexp: of the one in its title update 2.
+export const EDITIONS = {
+  us: { id: 'us', name: 'USA', mediaId: '531C30BE',
+    xex: '6eefba42cdfe9121207e534d8d290009c98b1a8c60ae5334a33a4f15167cbbbc',
+    xexp: 'a1921839a1e15f4bc81666705dda51b8b8d7d1cd55965eaaf8f6e66fe9956dc7' },
+  eu: { id: 'eu', name: 'Europe', mediaId: '36D871BC',
+    xex: 'da24e4186717198547a71782c9dc00ecad77a93ebae7569c1666b7b856b7cd17',
+    xexp: '94ab47cbd0d7d88d0d3c5e7dfca9b7de25ee5f570c6ce352d433f89bb1254867' },
+};
+const editionName = (mediaId) => {
+  const edition = Object.values(EDITIONS).find((one) => one.mediaId === mediaId);
+  return mediaId + (edition ? ' (' + edition.name + ')' : '');
+};
 const REQUIRED = ['data.tbl', 'data00.pac', 'data01.pac'];
 
 function validatePath(path) {
@@ -47,8 +58,9 @@ export async function readDisc(file) {
   if (header.titleId !== TITLE_ID.toString(16).toUpperCase()) {
     throw new Error('This is not Ace Combat 6 (title ID ' + (header.titleId ?? 'unknown') + ').');
   }
-  if (await sha256(xex) !== DISC_XEX) {
-    throw new Error('This is Ace Combat 6, but not the disc version the port is made for (USA).');
+  const digest = await sha256(xex), edition = Object.values(EDITIONS).find((one) => one.xex === digest);
+  if (!edition) {
+    throw new Error('This is Ace Combat 6, but not a disc version the port is made for (USA or Europe).');
   }
   const entries = [];
   const names = new Set();
@@ -70,7 +82,7 @@ export async function readDisc(file) {
     if (!item || offset + length > item.size) throw new Error('DATA0' + archive + '.PAC on the disc is incomplete.');
     return readFile(file, { offset: item.offset + offset, size: length });
   };
-  return { entries, xex, table: await readFile(file, itemOf('data.tbl')), readPac, mediaId: header.mediaId, size };
+  return { entries, edition, xex, table: await readFile(file, itemOf('data.tbl')), readPac, mediaId: header.mediaId, size };
 }
 
 export async function readTitleUpdate(file, disc) {
@@ -79,8 +91,8 @@ export async function readTitleUpdate(file, disc) {
     throw new Error(file.name + ' is not an Ace Combat 6 title update package.');
   }
   if (disc && header.mediaId !== disc.mediaId) {
-    throw new Error('This title update is for media ID ' + header.mediaId + '. Your disc is media ID ' +
-      disc.mediaId + '.');
+    throw new Error('This title update is for media ID ' + editionName(header.mediaId) + '. Your disc is media ID ' +
+      editionName(disc.mediaId) + '.');
   }
   const { files } = await readStfsFiles(file);
   const names = [...files.keys()];
@@ -88,7 +100,8 @@ export async function readTitleUpdate(file, disc) {
     throw new Error('This is not the title update the port is made for (it contains ' + names.join(', ') + ').');
   }
   const xexp = files.get(names[0]);
-  if (await sha256(xexp) !== UPDATE_XEXP) {
+  const digest = await sha256(xexp);
+  if (disc ? digest !== disc.edition.xexp : !Object.values(EDITIONS).some((one) => one.xexp === digest)) {
     throw new Error('This is a different Ace Combat 6 title update. The port needs title update 2 (v2.0.8).');
   }
   return { entries: [bytesEntry('update/default.xexp', xexp)], xexp, mediaId: header.mediaId };

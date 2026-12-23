@@ -1,6 +1,10 @@
 #include "generated/renut_init.h"
 
 #include "renut_app.h"
+#include "renut_engine/gpu/d3d/game_tables.h"
+
+const uint32_t gracemeria_format_table_address = 0x82067F28;
+const uint32_t gracemeria_full_viewport_address = 0x82067FA8;
 
 REXCVAR_DEFINE_BOOL(switch_apm_on_thread, true, "Switch",
                     "The handheld GPU profile's request and check on a thread of its own, so the start does not wait "

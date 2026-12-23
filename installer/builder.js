@@ -1,7 +1,6 @@
 // The page's build step: the prebuilt parts, then the pipeline, or a build this browser still has.
 import * as pipeline from './build/pipeline.js';
 import { cacheKey, getCached, putCached } from './cache.js';
-import { DISC_XEX, UPDATE_XEXP } from './core.js';
 import { downloadParts } from './release.js';
 import { extractTitleIcon } from './xex.js';
 
@@ -19,17 +18,18 @@ async function iconJpeg(png) {
 }
 
 async function runPipeline({ parts, disc, update, onStage, onProgress, signal }) {
-  const files = { xex: disc.xex, xexp: update.xexp, table: disc.table, readPac: disc.readPac };
+  const files = { edition: disc.edition.id, xex: disc.xex, xexp: update.xexp, table: disc.table, readPac: disc.readPac };
   const icon = await iconJpeg(await extractTitleIcon(disc.xex));
   return pipeline.build({ ...parts, files, icon, onStage, onProgress, signal });
 }
 
-// `release`: loadRelease's, `disc` and `update`: core.js readDisc's and readTitleUpdate's, which take one version only.
+// `release`: loadRelease's, `disc` and `update`: core.js readDisc's and readTitleUpdate's, which take known versions only.
 // Resolves to {files, kept}: what goes beside the game's files, as a Map of path below switch/gracemeria-nx/ -> bytes,
 // and whether it came from an earlier build. The second argument is for the tests.
 export async function build({ release, disc, update, onStage = () => {}, onProgress = () => {}, signal },
   { run = runPipeline, fetch } = {}) {
-  const key = cacheKey({ payload: release.payload.id, toolchain: release.toolchain.id, xex: DISC_XEX, xexp: UPDATE_XEXP });
+  const key = cacheKey({ payload: release.payload.id, toolchain: release.toolchain.id, xex: disc.edition.xex,
+    xexp: disc.edition.xexp });
   const kept = await getCached(key);
   if (kept) return { files: kept, kept: true };
   if (!('Suspending' in WebAssembly)) throw new Error('This browser is too old for the build. Update Chrome or Edge and try again.');

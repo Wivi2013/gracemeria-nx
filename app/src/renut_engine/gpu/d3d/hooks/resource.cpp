@@ -23,6 +23,7 @@
 #include "renut_engine/gpu/render/draw.h"
 #include "renut_engine/gpu/d3d/d3d.h"
 #include "renut_engine/gpu/d3d/d3d_native.h"
+#include "renut_engine/gpu/d3d/game_tables.h"
 #include "renut_engine/gpu/guest/guest_memory.h"
 #include "renut_engine/gpu/guest/guest_records.h"
 #include "renut_engine/gpu/log.h"
@@ -152,10 +153,9 @@ void FreePhysical(u32 va) {
     MmFreePhysicalMemory(0, va);
 }
 
-constexpr u32 kFormatTable = 0x82067F28;
 
 u16 FormatTableEntry(u32 format) {
-  const auto *table = GuestPtr<const be_u16>(kFormatTable);
+  const auto *table = GuestPtr<const be_u16>(gracemeria_format_table_address);
   return table ? u16(table[format & 0x3F]) : 0;
 }
 

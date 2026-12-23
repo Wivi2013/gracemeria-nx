@@ -15,6 +15,7 @@
 #include "renut_engine/gpu/guest/command_buffers.h"
 #include "renut_engine/gpu/d3d/d3d.h"
 #include "renut_engine/gpu/d3d/d3d_native.h"
+#include "renut_engine/gpu/d3d/game_tables.h"
 #include "renut_engine/gpu/render/draw.h"
 #include "renut_engine/gpu/guest/guest_memory.h"
 #include "renut_engine/gpu/guest/guest_records.h"
@@ -44,7 +45,6 @@ using namespace renut::gpu;
 namespace {
 
 constexpr u32 kE_OUTOFMEMORY = 0x8007000Eu;
-constexpr u32 kFullViewport = 0x82067FA8;
 constexpr u32 kRenderStateHiZWriteEnable = 97;
 
 std::atomic<u32> g_vertices_scratch_size{0};
@@ -357,7 +357,7 @@ static void BeginTilingImpl(u32 device, u32 count, u32 rects_va, u32 color_va, u
     i32 scissor[4];
     for (u32 i = 0; i < 4; ++i)
       scissor[i] = i32(d.W(native::off::ScissorRect + i * 4));
-    native::SetViewport(d, kFullViewport);
+    native::SetViewport(d, gracemeria_full_viewport_address);
     native::SetScissorRect(d, 0, 0, 0xFFFF, 0xFFFF);
     const ClearRect rect{0, 0, i32(width), i32(height)};
     float color[4] = {0, 0, 0, 0};
@@ -388,7 +388,7 @@ static void BeginTilingImpl(u32 device, u32 count, u32 rects_va, u32 color_va, u
   d.SetW(native::off::TilePredication, 0);
   d.SetW(native::off::RunPredication, 0);
   native::KickOff(device);
-  native::SetViewport(d, kFullViewport);
+  native::SetViewport(d, gracemeria_full_viewport_address);
   native::ResetAllState(d);
 }
 
@@ -465,7 +465,7 @@ static u32 EndTilingImpl(u32 device, bool katamari, u32 resolve_flags, u32 rects
   } else {
     native::SetFence(device);
   }
-  native::SetViewport(d, kFullViewport);
+  native::SetViewport(d, gracemeria_full_viewport_address);
 
   if (!IsRecordingCommandBuffer(device)) {
     render_thread::Queue([] {

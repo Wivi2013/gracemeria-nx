@@ -2,6 +2,7 @@ import argparse
 import json
 import shutil
 import subprocess
+import sys
 import time
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -10,6 +11,9 @@ from pathlib import Path
 LLVM = Path("C:/Program Files (x86)/Microsoft Visual Studio/2022/BuildTools/VC/Tools/Llvm/x64/bin")
 DEVKIT = Path("C:/devkitPro")
 REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "tools" / "editions"))
+from translate import rename_symbols  # noqa: E402
+
 TITLE, AUTHOR = "Ace Combat 6", "Wivi2013"
 
 
@@ -73,9 +77,22 @@ def link_nro(tree, objects, out):
     print(f"{out / 'ac6.nro'}: {(out / 'ac6.nro').stat().st_size / 1e6:.1f} MB")
 
 
-def reference_build(payload, generated, out, jobs):
+def use_edition(tree, name):
+    """What installer/build/edition.js does."""
+    folder = tree / "editions" / name
+    names = json.loads((folder / "symbols.json").read_text())
+    for path in folder.rglob("*"):
+        if path.is_file() and path.name != "symbols.json":
+            shutil.copyfile(path, tree / path.relative_to(folder))
+    port = tree / "obj" / "port.o"
+    port.write_bytes(rename_symbols(port.read_bytes(), names))
+
+
+def reference_build(payload, generated, out, jobs, edition=None):
     """Builds ac6.nro as the browser does, with native LLVM: only the payload and the regenerated game code go in."""
     unpack(payload, generated, out / "tree")
+    if edition:
+        use_edition(out / "tree", edition)
     compile_game(out / "tree", out / "obj", jobs)
     link_nro(out / "tree", out / "obj", out)
 
@@ -86,5 +103,6 @@ if __name__ == "__main__":
     parser.add_argument("--generated", type=Path, default=REPO / "app" / "generated")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--edition", help="another disc's build (eu); --generated is then that game's code")
     a = parser.parse_args()
-    reference_build(a.payload.resolve(), a.generated.resolve(), a.out.resolve(), a.jobs)
+    reference_build(a.payload.resolve(), a.generated.resolve(), a.out.resolve(), a.jobs, a.edition)

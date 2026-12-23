@@ -1,5 +1,6 @@
 // The player's executable and update + the payload -> ac6.nro. Only the payload's own files say how: this follows
 // tools/payload/reference_build.py step by step, with the WebAssembly tools in Web Workers.
+import { editionPayload } from './edition.js';
 import { runJobs } from './pool.js';
 import { distinctShaders } from '../containers.js';
 import { makeNacp, makeNro } from '../nro_build.js';
@@ -17,15 +18,16 @@ export function threadCount({ hardwareConcurrency = 4, deviceMemory = 8 } = navi
 }
 
 // The whole build: what the player's SD card gets beside the game's own files, as a Map of path below
-// switch/gracemeria-nx/ -> bytes. `files`: {xex, xexp, table, readPac} (pac.js), `icon`: JPEG bytes.
+// switch/gracemeria-nx/ -> bytes. `files`: {edition, xex, xexp, table, readPac} (core.js, pac.js), `icon`: JPEG bytes.
 // The shaders are made on the other threads while the passes that need the whole code run on one.
 export const STAGES = ['Recompiling the game\'s code', 'Preparing it for the Switch, and the shaders', 'Compiling for the Switch',
   'Linking and packing'];
 const SHARE = [0.02, 0.6, 0.36, 0.02];
 
-export async function build({ payload, toolchain, pyodide, resources, files, icon, threads = threadCount(), signal,
+export async function build({ payload: release, toolchain, pyodide, resources, files, icon, threads = threadCount(), signal,
   onStage = () => {}, onProgress = () => {} }) {
-  const { xex, xexp, table, readPac } = files;
+  const { edition = 'us', xex, xexp, table, readPac } = files;
+  const payload = editionPayload(release, edition);
   // One failed part stops the others.
   const stop = new AbortController();
   const cancel = () => stop.abort();

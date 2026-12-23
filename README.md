@@ -11,13 +11,13 @@ recompiled to run specifically on the Switch. This port has DLC support and runs
 ## How to install
 
 > [!NOTE]
-> The only version supported is the Ace Combat 6 USA disc in .iso format.
+> The supported versions are the Ace Combat 6 USA and European discs, in .iso format.
 
 1: Open the [installer page](https://wivi2013.github.io/gracemeria-nx/) made specifically for this port, in Chrome or Edge on a computer.
 
 2: Drop your legal dump of Ace Combat 6 on the page, or click the box to pick it.
 
-  2.1: The page shows your disc's media ID. Attach the Title Update 2 package for that media ID (`TU_174Q1UH_0000010000000.00000000000G8` for the USA disc, found in `Content/0000000000000000/4E4D07D1/000B0000/` on your Xbox 360).
+  2.1: The page shows your disc's media ID. Attach the Title Update 2 package for that media ID (`TU_174Q1UH_0000010000000.00000000000G8` for the USA disc, `TU_174Q1UH_0000014000000.00000000000G9` for the European one, found in `Content/0000000000000000/4E4D07D1/000B0000/` on your Xbox 360).
 
   2.2: Optional: attach your DLC packages too, and the installer copies them to the `dlc` folder.
 
@@ -71,9 +71,9 @@ The game plays in English, German, French, Italian, Spanish or Japanese. All of 
 | Language | Text and subtitles | Voices |
 | --- | --- | --- |
 | English, German, French, Italian, Spanish | Set `Language` in the quick settings menu. `System` follows your console's language. | English |
-| Japanese | Set `Game region` to `Japan` and `Language` to `日本語`. | Japanese or English, chosen in the game's own options |
+| Japanese (USA disc) | Set `Game region` to `Japan` and `Language` to `日本語`. | Japanese or English, chosen in the game's own options |
 
-Restart the game after changing either of them. A language the disc doesn't have is shown in English, and some words drawn into pictures stay in English.
+Restart the game after changing either of them. A language the disc doesn't have is shown in English, and some words drawn into pictures stay in English. The European disc has corrected texts, and translates the cockpit's words too.
 
 # DLC Support
 

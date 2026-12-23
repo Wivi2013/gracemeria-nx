@@ -1,4 +1,5 @@
 #include "renut_engine/gpu/d3d/d3d_native.h"
+#include "renut_engine/gpu/d3d/game_tables.h"
 #include <rex/latched_switch.h>
 #include "renut_engine/gpu/ssasr_host50.h"
 #include "renut_engine/gpu/host_batch.h"
@@ -1638,7 +1639,6 @@ void InvalidateConstantsAndWait(Device device) {
 
 namespace {
 
-constexpr u32 kFormatTable = 0x82067F28;
 constexpr u32 kCopyControl = 0x2A18;
 constexpr u32 kCopyDestInfo = 0x2A24;
 constexpr u32 kCopyDepthClear = 0x2A28;
@@ -1720,7 +1720,7 @@ void ClearSurface(Device d, u32 flags, i32 target, i32 x1, i32 y1, i32 x2, i32 y
 void SetDepthClear(Device d, u32 parameters, float z, u32 stencil) {
   bool float_depth;
   if (parameters) {
-    const auto *table = GuestPtr<const be_u16>(kFormatTable);
+    const auto *table = GuestPtr<const be_u16>(gracemeria_format_table_address);
     const auto *p = GuestPtr<const be_u32>(parameters);
     float_depth = table && p && (u32(table[p[2] & 0x3F]) & 0xF00) != 0;
   } else {

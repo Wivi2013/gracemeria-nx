@@ -3,6 +3,7 @@ import { equal, run, sha256 } from './harness.js';
 import { downloadParts, loadRelease } from '../release.js';
 import { cacheKey, getCached, putCached } from '../cache.js';
 import * as builder from '../builder.js';
+import { EDITIONS } from '../core.js';
 import { start, toolAt } from '../build/tool.js';
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -135,7 +136,7 @@ await run({
   async 'the build downloads, builds and is kept'() {
     const { fetch, asked } = await site(), release = await loadRelease(BASE, { fetch });
     const stages = [], seen = [];
-    const options = { release, disc: {}, update: {}, onStage: (index) => stages.push(builder.STAGES[index]), onProgress: (done) => seen.push(done) };
+    const options = { release, disc: { edition: EDITIONS.us }, update: {}, onStage: (index) => stages.push(builder.STAGES[index]), onProgress: (done) => seen.push(done) };
     let builds = 0;
     const run = async ({ parts, onStage, onProgress }) => {
       builds++;
@@ -151,11 +152,12 @@ await run({
     asked.length = 0;
     const second = await builder.build(options, { run, fetch });
     equal([second.kept, text(second.files.get('ac6.nro')), builds, asked.length].join(), 'true,a = 1,1,0');
+    equal((await builder.build({ ...options, disc: { edition: EDITIONS.eu } }, { run, fetch })).kept, false);
   },
   async 'a cancelled or failed build is not kept'() {
     const { fetch } = await site(), release = await loadRelease(BASE, { fetch });
     await putCached('something else', new Map());
-    const stop = new AbortController(), options = { release, disc: {}, update: {}, signal: stop.signal };
+    const stop = new AbortController(), options = { release, disc: { edition: EDITIONS.us }, update: {}, signal: stop.signal };
     equal(await message(builder.build(options, { fetch, run: async () => { throw new Error('Compile: a.o: broken'); } })), 'Error: Compile: a.o: broken');
     // Finished, but only after the cancel.
     equal((await message(builder.build(options, { fetch, run: async () => { stop.abort(); return new Map(); } }))).startsWith('AbortError'), true);
