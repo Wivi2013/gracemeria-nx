@@ -77,14 +77,14 @@ Restart the game after changing either of them. A language the disc doesn't have
 
 # Analog triggers (optional)
 
-The Switch only sees ZL and ZR as on/off buttons. With [Controller ToolBox (CTB)](https://github.com/zktvml/Controller-ToolBox-CTB) installed, the port reads the real L2/R2 travel, so you can press the throttle and brake halfway.
+The Switch doesn't have them... which is a shame. With [Controller ToolBox (CTB)](https://github.com/zktvml/Controller-ToolBox-CTB) installed, versions 1.2.0 and later will bring back
+the authentic feel of a 360 game... without being on a 360.
 
-- You need a controller with analog triggers, such as a DualSense, DualShock 4 or Xbox controller.
-- Dead zone, range and curve are set in CTB.
-- CTB is not included, and it replaces Mission Control and sys-con with its own versions. Read its install notes and back up your SD card first.
-- To turn this off, add `input_analog_triggers = false` to `ac6.toml`.
+- You need a controller with analog triggers, such as a DualSense, DualShock 4 or Xbox controller (duh).
+- CTB is not included, for obvious reasons, and it replaces Mission Control and sys-con with its own versions. Backup your stuff before installing it.
+- To turn this whole thing off, add `input_analog_triggers = false` to `ac6.toml`.
 
-Without CTB, ZL and ZR work as on/off buttons.
+Without CTB, ZL and ZR work just like it did.
 
 # DLC Support
 
