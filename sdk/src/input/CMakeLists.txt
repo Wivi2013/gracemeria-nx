@@ -27,7 +27,10 @@ target_include_directories(rexinput PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 if(REXGLUE_PLATFORM_SWITCH)
-    target_sources(rexinput PRIVATE switch/switch_input_driver.cpp)
+    set(CTB_CLIENT_DIR ${PROJECT_SOURCE_DIR}/thirdparty/ctb-client)
+    target_sources(rexinput PRIVATE switch/switch_input_driver.cpp ${CTB_CLIENT_DIR}/mctrig.c)
+    set_source_files_properties(${CTB_CLIENT_DIR}/mctrig.c PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    target_include_directories(rexinput PRIVATE ${CTB_CLIENT_DIR})
 elseif(WIN32)
     target_sources(rexinput PRIVATE sdl/sdl_input_driver.cpp xinput/xinput_input_driver.cpp)
 else()

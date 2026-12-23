@@ -75,6 +75,17 @@ The game plays in English, German, French, Italian, Spanish or Japanese. All of 
 
 Restart the game after changing either of them. A language the disc doesn't have is shown in English, and some words drawn into pictures stay in English. The European disc has corrected texts, and translates the cockpit's words too.
 
+# Analog triggers (optional)
+
+The Switch only sees ZL and ZR as on/off buttons. With [Controller ToolBox (CTB)](https://github.com/zktvml/Controller-ToolBox-CTB) installed, the port reads the real L2/R2 travel, so you can press the throttle and brake halfway.
+
+- You need a controller with analog triggers, such as a DualSense, DualShock 4 or Xbox controller.
+- Dead zone, range and curve are set in CTB.
+- CTB is not included, and it replaces Mission Control and sys-con with its own versions. Read its install notes and back up your SD card first.
+- To turn this off, add `input_analog_triggers = false` to `ac6.toml`.
+
+Without CTB, ZL and ZR work as on/off buttons.
+
 # DLC Support
 
 This port has support for all DLCs that are available for the 360 version of the game. The installer page can copy them for you, or you can put your legally owned and dumped files inside `sdmc:/switch/gracemeria-nx/dlc` yourself.
@@ -181,6 +192,8 @@ The entire [Horizon OC dev team and discord server](https://github.com/Horizon-O
 
 [ChanseyIsTheBest](https://github.com/ChanseyIsTheBest) for [renut_nx_ultimate_base](https://github.com/ChanseyIsTheBest/renut_nx_ultimate_base), which this port is built on, and its technical documentation.
 
+[zktvml](https://github.com/zktvml) for Controller ToolBox and its client library, which make analog triggers possible.
+
 [Tom Clay](https://github.com/rexglue/rexglue-sdk) and the [Xenia](https://xenia.jp) team for the ReXGlue SDK, [masterspike52](https://github.com/masterspike52/reNut) for reNut's renderer and [StevensND](https://github.com/StevensND/nfsmw-nx) for the Switch layer.
 
 Everything else this port uses is in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
@@ -191,4 +204,4 @@ No affiliation with Bandai Namco or Nintendo. "Ace Combat" and "Ace Combat 6: Fi
 This repository contains no assets or program code from the original game. Users must provide their own legally obtained copy. 
 Running homebrew requires custom firmware, which is against Nintendo's TOS. Doing so risks a ban on your console. You have been warned.
 
-The source code is under the GPL-3.0 ([LICENSE](LICENSE)). The SDK keeps its BSD-3-Clause license.
+The source code is under the GPL-3.0 ([LICENSE](LICENSE)). The SDK keeps its BSD-3-Clause license, except its analog trigger code ([terms](sdk/ANALOG_TRIGGERS_LICENSE.md)).

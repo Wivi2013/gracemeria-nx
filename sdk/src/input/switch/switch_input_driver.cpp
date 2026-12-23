@@ -4,6 +4,9 @@
  *
  * @license     BSD 3-Clause License
  *              See LICENSE file in the project root for full license text.
+ *
+ * Analog trigger additions: Copyright (C) 2026 Wivi2013, GNU General Public License
+ * version 3 with required author credit. See ANALOG_TRIGGERS_LICENSE.md in the SDK root.
  */
 
 #include <rex/input/switch/switch_input_driver.h>
@@ -27,7 +30,9 @@
 #include <rex/chrono/clock.h>
 #include <rex/frame_latency.h>
 #include <rex/input/right_stick_throttle_rule.h>
+#include <rex/input/switch/analog_trigger.h>
 #include <rex/input/switch/switch_pairing_plan.h>
+#include <rex/input/switch/trigger_map_rule.h>
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/ui/keybinds.h>
@@ -36,6 +41,12 @@
 #include <rex/input/rumble_shaper.h>
 
 #include <switch.h>
+
+#define MCTRIG_PUBLIC_ONLY
+#include <mctrig.h>
+
+REXCVAR_DEFINE_BOOL(input_analog_triggers, true, "Input",
+                    "Read analog L2/R2 from Controller ToolBox (CTB) when it is installed. Restart to apply.");
 
 REXCVAR_DEFINE_BOOL(input_xbox_layout, true, "Input",
                     "Face buttons by position, as on an Xbox 360 pad (the bottom button, B, acts as A). "
@@ -454,6 +465,8 @@ struct SwitchInputDriver::Slot {
 
   uint64_t menu_shortcuts = 0;
   uint64_t trigger_seen = 0;
+  AnalogTrigger left_trigger;
+  AnalogTrigger right_trigger;
 
   uint64_t key_buttons = 0;
   RepeatState repeat_state = RepeatState::kIdle;
@@ -832,6 +845,10 @@ SwitchInputDriver::~SwitchInputDriver() {
   if (RumbleThreadOn())
     Rumble().Stop();
   std::lock_guard<std::mutex> lock(mutex_);
+  if (analog_triggers_) {
+    mctrigExit();
+    analog_triggers_ = false;
+  }
   for (auto& slot : slots_) {
     if (slot && slot->vibration_count) {
       std::array<HidVibrationValue, 2> stop{};
@@ -880,6 +897,10 @@ X_STATUS SwitchInputDriver::Setup() {
     SetGameMenuCombo("A+B+X+Y+L+R");
   }
   hidPermitVibration(true);
+  if (REXCVAR_GET(input_analog_triggers)) {
+    analog_triggers_ = R_SUCCEEDED(mctrigInitialize());
+    REXLOG_INFO("SwitchInputDriver: CTB analog triggers {}", analog_triggers_ ? "available" : "not available");
+  }
   initialized_ = true;
   return X_STATUS_SUCCESS;
 }
@@ -1137,6 +1158,7 @@ void SwitchInputDriver::Poll(size_t index) {
     RouteRecording(held, left, right);
   }
   DispatchMenuShortcuts(slot, held);
+  const uint64_t held_before_combo = held;
   {
     constexpr uint64_t kHeldFirst = HidNpadButton_L | HidNpadButton_R | HidNpadButton_ZL | HidNpadButton_ZR;
     const uint64_t combo = g_game_menu_combo.load(std::memory_order_relaxed);
@@ -1160,8 +1182,27 @@ void SwitchInputDriver::Poll(size_t index) {
     }
   }
   gamepad.buttons = buttons;
-  gamepad.left_trigger = (held & table.left_trigger) ? 0xFF : 0;
-  gamepad.right_trigger = (held & table.right_trigger) ? 0xFF : 0;
+  {
+    McTrigStateEx analog{};
+    const bool has_analog = analog_triggers_ && slot.npad_id != HidNpadIdType_Handheld &&
+                            R_SUCCEEDED(mctrigGetForNpadEx(slot.npad_id, &analog)) && analog.state.connected;
+    const uint64_t now = armGetSystemTick();
+    const uint64_t grace = armGetSystemTickFreq() / 20;
+    // A quick tap held over for the game (input_switch_latch_presses) has no travel left: no wait for it.
+    auto resolve = [&](AnalogTrigger& trigger, uint64_t button, uint16_t value, uint16_t raw) {
+      return trigger.Resolve((held & button) != 0, has_analog, value, raw, now, (slot.latched & button) ? 0 : grace);
+    };
+    TriggerButtons b{};
+    b.zl = HidNpadButton_ZL;
+    b.zr = HidNpadButton_ZR;
+    b.held = held;
+    b.hidden = held_before_combo & ~held;
+    if (slot.wait_applet_release) b.hidden |= b.zl | b.zr;
+    b.left = resolve(slot.left_trigger, b.zl, analog.state.left, analog.raw_left);
+    b.right = resolve(slot.right_trigger, b.zr, analog.state.right, analog.raw_right);
+    gamepad.left_trigger = MapTrigger(table.left_trigger, b);
+    gamepad.right_trigger = MapTrigger(table.right_trigger, b);
+  }
   if (const int32_t dz = REXCVAR_GET(input_stick_deadzone); dz > 0) {
     auto apply = [dz](HidAnalogStickState& st) {
       const float len = std::sqrt(float(st.x) * float(st.x) + float(st.y) * float(st.y));

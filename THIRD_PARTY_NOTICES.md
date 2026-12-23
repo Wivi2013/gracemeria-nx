@@ -40,6 +40,12 @@ The Horizon (Switch) layer added to `sdk/` is under the SDK's BSD-3-Clause licen
 `app/thirdparty/reblue-XenosRecomp` under XenosRecomp's MIT license, so they can be reused by other ports. The rest of
 this repository (`app/`, `tools/`, `docs/`) is GPL-3.0 (`LICENSE`).
 
+## Analog triggers
+
+The analog trigger code in `sdk/` is under GPL-3.0 ([terms](sdk/ANALOG_TRIGGERS_LICENSE.md)), not the SDK's BSD-3-Clause
+license. It uses the unmodified client library of [Controller ToolBox](https://github.com/zktvml/Controller-ToolBox-CTB)
+0.6.23 by zktvml, under GPL-2.0-or-later. Its source and license are in `sdk/thirdparty/ctb-client`.
+
 ## The deko3d renderer (app/src/renut_engine, app/thirdparty)
 
 - **reNut** (github.com/masterspike52/reNut, by reNut and masterspike52): the Direct3D-level renderer in
