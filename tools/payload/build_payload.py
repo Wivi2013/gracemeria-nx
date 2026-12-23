@@ -356,7 +356,7 @@ def main():
     parser.add_argument("--port-object", type=Path, required=True)
     parser.add_argument("--make-port-object", action="store_true", help="link the port object first")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--version", default="1.1.1")
+    parser.add_argument("--version", default="1.2.1")
     parser.add_argument("--toolchain", type=Path, required=True, help="ac6-toolchain.zip, whose id the payload names")
     args = parser.parse_args()
     if args.make_port_object:

@@ -1177,7 +1177,7 @@ if(REXGLUE_PLATFORM_SWITCH)
         NAME "${RENUT_GAME_NAME}"
         AUTHOR "Wivi2013"
         OUTPUT_NAME "ac6"
-        VERSION "1.1.1"
+        VERSION "1.2.1"
         OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}"
         ${RENUT_ICON_ARG})
 endif()
