@@ -73,21 +73,21 @@ export async function shaderCache(tool, glsl, lines) {
   return FS.readFile('/cache.bin');
 }
 
-// The workers' caches as one, its records in the order of their keys.
+// The workers' caches as one, its records in the order of their keys, each key once.
 export function joinCaches(caches) {
-  const HEAD = 24, records = [];
+  const HEAD = 24, found = new Map();
   for (const cache of caches) {
     const view = new DataView(cache.buffer, cache.byteOffset, cache.length);
     for (let at = HEAD; at < cache.length;) {
       const end = at + 12 + view.getUint32(at + 8, true);
-      records.push({ key: view.getBigUint64(at, true), bytes: cache.subarray(at, end) });
+      found.set(view.getBigUint64(at, true), cache.subarray(at, end));
       at = end;
     }
   }
-  records.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const joined = new Uint8Array(HEAD + records.reduce((sum, { bytes }) => sum + bytes.length, 0));
+  const records = [...found].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, bytes]) => bytes);
+  const joined = new Uint8Array(HEAD + records.reduce((sum, bytes) => sum + bytes.length, 0));
   joined.set(caches[0].subarray(0, HEAD));
   let at = HEAD;
-  for (const { bytes } of records) { joined.set(bytes, at); at += bytes.length; }
+  for (const bytes of records) { joined.set(bytes, at); at += bytes.length; }
   return joined;
 }

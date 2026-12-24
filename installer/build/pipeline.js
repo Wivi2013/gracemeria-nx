@@ -5,6 +5,7 @@ import { runJobs } from './pool.js';
 import { distinctShaders } from '../containers.js';
 import { makeNacp, makeNro } from '../nro_build.js';
 import { packedFile } from '../pac.js';
+import { fallbackVariants } from '../shader_cover.js';
 import { joinCaches } from '../shaders.js';
 
 const PASSES = 96; // steps localize reports for this game
@@ -152,7 +153,9 @@ export async function buildShaders({ payload, toolchain, pyodide, sources, threa
     for (const name of names) glsl.set(name, text);
   }
 
-  const list = lines(payload.get('shaders/deko3d_variants_prepare.txt'));
+  // The console prepares the listed programs before the game starts, and reads the others when a draw needs them.
+  const listed = lines(payload.get('shaders/deko3d_variants_prepare.txt'));
+  const list = [...listed, ...fallbackVariants(glsl, listed)];
   const count = Math.min(threads * 4, list.length);
   const parts = Array.from({ length: count }, (_, k) => list.filter((_, i) => i % count === k));
   const [packed, caches] = await Promise.all([

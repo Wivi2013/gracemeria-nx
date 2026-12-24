@@ -19,6 +19,7 @@
 #include <rex/assert.h>
 #include <rex/audio/conversion.h>
 #include <rex/audio/flags.h>
+#include <rex/audio/played_clock.h>
 #include <rex/cvar.h>
 #include <rex/logging.h>
 
@@ -429,6 +430,7 @@ void SwitchAudioSystem::FillAndAppend(size_t buffer_index) {
   RexSwitchPerfAdd(24, frames_mixed);
   RexSwitchPerfAdd(25, frames_missing);
   if (R_SUCCEEDED(rc)) {
+    g_played_samples.fetch_add(kBufferSamples, std::memory_order_relaxed);
     RexSwitchPerfAdd(26, pcm_nonzero ? 1 : 0);
     RexSwitchPerfAdd(27, 1);
   }

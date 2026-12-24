@@ -59,6 +59,21 @@ const referenceObjects = async () => {
   const { compile } = JSON.parse(new TextDecoder().decode(payload.get('compile/steps.json')));
   return new Map(await Promise.all(compile.map(async ({ obj }) => [obj, await get(`out/payload/reference/obj/${obj}`)])));
 };
+// The cache holds the developer build's programs (the prepared list's) as they are, and the ones a draw can wait for.
+const programs = (cache) => {
+  const view = new DataView(cache.buffer, cache.byteOffset, cache.length), found = new Map();
+  for (let at = 24; at < cache.length;) {
+    const end = at + 12 + view.getUint32(at + 8, true);
+    found.set(view.getBigUint64(at, true), cache.subarray(at, at = end));
+  }
+  return found;
+};
+const checkCache = async (cache) => {
+  const ours = programs(cache), wanted = programs(await get('outputs/new-player-test/shaders/deko3d_shaders.bin'));
+  note(`${ours.size} programs, ${wanted.size} in the developer build`);
+  equal([...wanted].filter(([key, bytes]) => !same(ours.get(key), bytes)).length, 0);
+  equal(ours.size > wanted.size + 1000, true);
+};
 const state = {};
 const all = {
   async recompile() {
@@ -119,7 +134,7 @@ const all = {
     const made = await timed(`shaders, ${threads} workers`, () => pipeline.buildShaders({ payload, toolchain, pyodide, sources, threads,
       onProgress: (done) => { document.title = `${(done * 100).toFixed(0)}% shaders`; } }));
     note(Object.entries(made).map(([name, bytes]) => `${name} ${bytes.length}`).join(', '));
-    equal(same(made['deko3d_shaders.bin'], await get('outputs/new-player-test/shaders/deko3d_shaders.bin')), true);
+    await checkCache(made['deko3d_shaders.bin']);
     // The packages are compressed differently: compare what they hold.
     const { loadPyodide } = await import(`${pyodide}pyodide.mjs`);
     const py = await loadPyodide({ indexURL: pyodide });
@@ -188,7 +203,7 @@ def compare(a, b):
     const objects = new Map([...await referenceObjects()].map(([name, bytes]) => [name, slashes(bytes)]));
     const wanted = pipeline.pack({ payload, elf: await pipeline.link({ payload, toolchain, objects }), icon });
     equal(same(made.get('ac6.nro'), wanted), true);
-    equal(same(made.get('shaders/deko3d_shaders.bin'), await get('outputs/new-player-test/shaders/deko3d_shaders.bin')), true);
+    await checkCache(made.get('shaders/deko3d_shaders.bin'));
   },
 };
 const only = query.get('only')?.split(',');

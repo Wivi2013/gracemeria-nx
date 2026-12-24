@@ -10,9 +10,11 @@
 #include <string>
 #include <thread>
 
+#include "cutscene_clock.h"
 #include "profiler/profiler.h"
 #include "renut_engine/display_sync.h"
 #include "renut_engine/limiter_spin.h"
+#include <rex/audio/played_clock.h>
 #include <rex/system/gracemeria_movie.h>
 
 REXCVAR_DEFINE_BOOL(renut_limiter_spin_hint, false, "Nuts&Bolts/Performance",
@@ -92,6 +94,39 @@ REX_HOOK_RAW(sub_82194F40) {
   __imp__sub_82194F40(ctx, base);
 }
 
+// The cutscene's own step: AC6 passes it a fixed 1/29.97 s a drawn frame, whatever the frame took, so the picture fell
+// behind the voices and subtitles with each late frame. It draws nothing: run it again for the time that was lost.
+static std::atomic<uint32_t> g_drawn_frames{0};
+REX_EXTERN(__imp__sub_82186528);
+REX_HOOK_RAW(sub_82186528) {
+  constexpr uint32_t kEnded = 4, kVoiceStarted = 0x1370D;
+  static gracemeria::CutsceneClock clock;
+  static uint32_t frames = 0, extra = 0;
+  static int64_t started_ms = 0;
+  const auto scene = ctx.r3;
+  const uint8_t *const object = base + scene.u32;
+  const bool voice = object[kVoiceStarted] != 0;
+  const auto now = std::chrono::steady_clock::now().time_since_epoch();
+  const int steps = clock.Steps(std::chrono::duration_cast<std::chrono::microseconds>(now).count(), rex::audio::PlayedUs(),
+                                g_drawn_frames.load(std::memory_order_relaxed), voice);
+  if (!voice) {
+    frames = extra = 0;
+    started_ms = SteadyMs();
+  }
+  const auto ended = [&] { return (object[kEnded] | object[kEnded + 1] | object[kEnded + 2] | object[kEnded + 3]) != 0; };
+  const bool was_ended = ended();
+  __imp__sub_82186528(ctx, base);
+  ++frames;
+  for (int i = 1; i < steps && !ended(); ++i, ++extra) {
+    ctx.r3 = scene;
+    __imp__sub_82186528(ctx, base);
+  }
+  if (!was_ended && ended()) {
+    REXLOG_INFO("[gracemeria] cutscene scene ended: {} frames drawn in {} ms, {} extra steps to keep up with the voices",
+                frames, SteadyMs() - started_ms, extra);
+  }
+}
+
 REX_EXTERN(__imp__sub_8219A578);
 namespace {
 std::atomic<int64_t> g_flight_frame_ms{0};
@@ -129,6 +164,7 @@ bool CutscenePlaying() {
 std::atomic<int> g_renut_lsfg_hold_fps{0};
 
 void renutFrameLimit() {
+  g_drawn_frames.fetch_add(1, std::memory_order_relaxed);
   using clock = std::chrono::steady_clock;
   static const int configured = FrameCapSetting();
   const int live = g_frame_cap_live.load(std::memory_order_relaxed);
