@@ -1,7 +1,7 @@
 import { chunks, listFiles, readFile } from './xdvdfs.js';
 import { ZipWriter } from './zip64.js';
 import { readXexHeader } from './xex.js';
-import { CONTENT_MARKETPLACE, CONTENT_TITLE_UPDATE, readStfsFiles, readStfsHeader, stfsIntact } from './stfs.js';
+import { CONTENT_MARKETPLACE, CONTENT_TITLE_UPDATE, readStfsFiles, readStfsHeader, repairStfs, stfsIntact } from './stfs.js';
 
 export const ROOT = 'switch/gracemeria-nx/';
 const TITLE_ID = 0x4E4D07D1;
@@ -107,8 +107,8 @@ export async function readTitleUpdate(file, disc) {
   return { entries: [bytesEntry('update/default.xexp', xexp)], xexp, mediaId: header.mediaId };
 }
 
-// The packages stay as they are: the port installs them from dlc when it starts.
-export async function readDlc(files) {
+// The packages stay as they are, except for known damage, which is repaired: the port installs them from dlc when it starts.
+export async function readDlc(files, knownDamage) {
   const names = new Set(), damaged = [];
   const entries = await Promise.all(files.map(async (file) => {
     const header = await readStfsHeader(file);
@@ -118,8 +118,11 @@ export async function readDlc(files) {
     const key = validatePath(file.name).toLowerCase();
     if (names.has(key)) throw new Error('Two DLC packages are named ' + file.name + '.');
     names.add(key);
-    if (!await stfsIntact(file, header)) damaged.push(header.displayName + ' (' + file.name + ')');
-    return fileEntry('dlc/' + file.name, file);
+    if (await stfsIntact(file, header)) return fileEntry('dlc/' + file.name, file);
+    const repaired = await repairStfs(file, header, knownDamage);
+    if (repaired) return { ...fileEntry('dlc/' + file.name, repaired), repaired: header.displayName };
+    damaged.push(header.displayName + ' (' + file.name + ')');
+    return null;
   }));
   if (damaged.length) {
     throw new Error(damaged.join(', ') + (damaged.length > 1 ? ' are' : ' is') +

@@ -1,6 +1,6 @@
 // The optional DLC packages and menu icon: extras.html, or node installer/tests/extras.test.js [folder of real DLC packages]
 // for the parts that need no canvas.
-import { equal, fixture, run } from './harness.js';
+import { equal, fixture, run, sha256 } from './harness.js';
 import { ROOT, readDlc } from '../core.js';
 import { customIcon, withIcon } from '../icon.js';
 import { makeNacp, makeNro } from '../nro_build.js';
@@ -89,6 +89,18 @@ await run({
     const whole = await hashedPackage('SHORT', 400);
     equal(await failure(readDlc([new File([whole.slice(0, whole.size - 1)], 'SHORT')])), refused('TEST PACK (SHORT) is'));
   },
+  async 'known damage is repaired, anything else is not'() {
+    const clean = await hashedPackage('PACK', 400), flips = [[99, 2]];
+    const at = (await clean.arrayBuffer()).byteLength - 0x1000;   // block 399, the last one
+    const broken = await hashedPackage('PACK', 400, { damage: [399] });
+    const [entry] = await readDlc([broken], [{ offset: 0x5000, flips }, { offset: at, flips }]);
+    equal([entry.path, entry.size, entry.repaired].join(), `${ROOT}dlc/PACK,${clean.size},TEST PACK`);
+    equal(same(await bytesOf(entry), new Uint8Array(await clean.arrayBuffer())), true);
+    equal((await readDlc([clean], [{ offset: at, flips }]))[0].repaired, undefined);
+    const worse = await hashedPackage('PACK', 400, { damage: [3, 399] });
+    equal((await failure(readDlc([worse], [{ offset: at, flips }]))).includes('TEST PACK (PACK) is damaged'), true);
+    equal((await failure(readDlc([broken], [{ offset: clean.size, flips }]))).includes('is damaged'), true);
+  },
   async 'another icon leaves the rest of the program alone'() {
     const first = new Uint8Array(500).fill(1), second = new Uint8Array(1234).fill(2);
     for (const icon of [second, first.subarray(0, 40)]) equal(same(withIcon(program(first), icon), program(icon)), true);
@@ -142,7 +154,9 @@ await run({
       const clean = files.filter((file) => !damaged.includes(file)), entries = await readDlc(clean);
       equal(entries.length, clean.length);
       entries.forEach((entry, i) => equal(entry.size, statSync(`${folder}/${clean[i].name}`).size));
-      console.log(`      ${clean.length} good packages, ${damaged.length} damaged`);
+      const repaired = entries.filter((entry) => entry.repaired);
+      for (const entry of repaired) console.log(`      repaired ${entry.repaired}, SHA-256 ${await sha256(await bytesOf(entry))}`);
+      console.log(`      ${clean.length} good packages (${repaired.length} repaired), ${damaged.length} damaged`);
     },
   },
 });

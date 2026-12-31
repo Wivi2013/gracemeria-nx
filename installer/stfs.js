@@ -67,6 +67,25 @@ export async function stfsIntact(file, header) {
   return true;
 }
 
+// Damage seen in copies of a package that players have: bits that flipped ([byte, bit] from the offset of a block).
+const KNOWN_DAMAGE = [
+  // AIRCRAFT DATA PACK08: one block of the Su-47 GRABACR EMBLEM.
+  { offset: 7561216, flips: [[66, 1], [194, 1], [258, 1], [274, 1], [514, 1], [658, 1], [738, 2], [1362, 1], [1378, 2],
+    [1442, 2], [3554, 2], [3618, 2], [3842, 1], [4002, 2]] },
+];
+
+// The package with its bits put back, or null. Only a package that then matches all its own hashes counts as repaired.
+export async function repairStfs(file, header, known = KNOWN_DAMAGE) {
+  for (const { offset, flips } of known) {
+    const block = await slice(file, offset, offset + BLOCK);
+    if (block.length < BLOCK) continue;
+    for (const [at, bit] of flips) block[at] ^= 1 << bit;
+    const repaired = new Blob([file.slice(0, offset), block, file.slice(offset + BLOCK)]);
+    if (await stfsIntact(repaired, header)) return repaired;
+  }
+  return null;
+}
+
 export async function readStfsFiles(file) {
   const header = await readStfsHeader(file);
   if (!header) throw new Error(file.name + ' is not an Xbox 360 package.');

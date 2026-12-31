@@ -107,7 +107,8 @@ function extra(kind, read, clear) {
 extra('dlc', async (files) => {
   state.dlc = await readDlc(files);
   $('dlc-title').textContent = files.length === 1 ? '1 DLC package' : files.length + ' DLC packages';
-  $('dlc-note').textContent = (sizeOf(state.dlc) / 1e6).toFixed(1) + ' MB · goes to dlc/';
+  $('dlc-note').textContent = (sizeOf(state.dlc) / 1e6).toFixed(1) + ' MB · goes to dlc/' +
+    state.dlc.filter((entry) => entry.repaired).map((entry) => ' · ' + entry.repaired + ' was damaged and has been repaired').join('');
 }, () => { state.dlc = []; });
 
 extra('icon', async ([file]) => {
