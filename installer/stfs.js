@@ -26,18 +26,11 @@ export async function readStfsHeader(file) {
   };
 }
 
-export async function readStfsFiles(file) {
-  const header = await readStfsHeader(file);
-  if (!header) throw new Error(file.name + ' is not an Xbox 360 package.');
-  if (header.svod) throw new Error(file.name + ' is an SVOD package, which is not supported.');
-  const data = new Uint8Array(await file.arrayBuffer());
-  const volume = new DataView(header.volume.buffer, header.volume.byteOffset, header.volume.byteLength);
+// Where a package's blocks and the tables of their SHA-1 hashes are, in blocks after the header.
+function layout(header) {
   const singleTables = Boolean(header.volume[2] & 1);
   const tablesPerLevel = singleTables ? 1 : 2;
-  const tableBlocks = volume.getUint16(3, true);
-  const tableStart = header.volume[5] | (header.volume[6] << 8) | (header.volume[7] << 16);
   const base = (header.headerSize + BLOCK - 1) & ~(BLOCK - 1);
-
   const backing = (block) => {
     let out = block;
     for (const level of LEVEL_BASES) {
@@ -52,6 +45,38 @@ export async function readStfsFiles(file) {
     num += (Math.floor(block / 0x70E4) + 1) * tablesPerLevel;
     return block < 0x70E4 ? num : num + tablesPerLevel;
   };
+  return { singleTables, base, backing, hashBlock };
+}
+
+// Whether every block matches the hash the package holds for it. Packages as sold have one set of tables; others are not checked.
+export async function stfsIntact(file, header) {
+  const { singleTables, base, backing, hashBlock } = layout(header);
+  if (header.svod || !singleTables) return true;
+  const count = new DataView(header.volume.buffer, header.volume.byteOffset).getUint32(0x1C);
+  for (let first = 0; first < count; first += HASHES_PER_TABLE) {
+    const blocks = Math.min(HASHES_PER_TABLE, count - first);
+    const tableAt = base + hashBlock(first) * BLOCK, dataAt = base + backing(first) * BLOCK;
+    const [table, data] = await Promise.all([slice(file, tableAt, tableAt + BLOCK), slice(file, dataAt, dataAt + blocks * BLOCK)]);
+    if (table.length < BLOCK || data.length < blocks * BLOCK) return false;
+    const good = await Promise.all(Array.from({ length: blocks }, async (_, i) => {
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-1', data.subarray(i * BLOCK, (i + 1) * BLOCK)));
+      return hash.every((value, at) => value === table[i * 0x18 + at]);
+    }));
+    if (good.includes(false)) return false;
+  }
+  return true;
+}
+
+export async function readStfsFiles(file) {
+  const header = await readStfsHeader(file);
+  if (!header) throw new Error(file.name + ' is not an Xbox 360 package.');
+  if (header.svod) throw new Error(file.name + ' is an SVOD package, which is not supported.');
+  const data = new Uint8Array(await file.arrayBuffer());
+  const volume = new DataView(header.volume.buffer, header.volume.byteOffset, header.volume.byteLength);
+  const { singleTables, base, backing, hashBlock } = layout(header);
+  const tableBlocks = volume.getUint16(3, true);
+  const tableStart = header.volume[5] | (header.volume[6] << 8) | (header.volume[7] << 16);
+
   const readBlock = (block) => {
     const at = base + backing(block) * BLOCK;
     if (at + BLOCK > data.length && at >= data.length) throw new Error(file.name + ' is truncated.');

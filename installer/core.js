@@ -1,7 +1,7 @@
 import { chunks, listFiles, readFile } from './xdvdfs.js';
 import { ZipWriter } from './zip64.js';
 import { readXexHeader } from './xex.js';
-import { CONTENT_MARKETPLACE, CONTENT_TITLE_UPDATE, readStfsFiles, readStfsHeader } from './stfs.js';
+import { CONTENT_MARKETPLACE, CONTENT_TITLE_UPDATE, readStfsFiles, readStfsHeader, stfsIntact } from './stfs.js';
 
 export const ROOT = 'switch/gracemeria-nx/';
 const TITLE_ID = 0x4E4D07D1;
@@ -109,8 +109,8 @@ export async function readTitleUpdate(file, disc) {
 
 // The packages stay as they are: the port installs them from dlc when it starts.
 export async function readDlc(files) {
-  const names = new Set();
-  return Promise.all(files.map(async (file) => {
+  const names = new Set(), damaged = [];
+  const entries = await Promise.all(files.map(async (file) => {
     const header = await readStfsHeader(file);
     if (!header || header.titleId !== TITLE_ID || header.contentType !== CONTENT_MARKETPLACE) {
       throw new Error(file.name + ' is not an Ace Combat 6 DLC package.');
@@ -118,8 +118,14 @@ export async function readDlc(files) {
     const key = validatePath(file.name).toLowerCase();
     if (names.has(key)) throw new Error('Two DLC packages are named ' + file.name + '.');
     names.add(key);
+    if (!await stfsIntact(file, header)) damaged.push(header.displayName + ' (' + file.name + ')');
     return fileEntry('dlc/' + file.name, file);
   }));
+  if (damaged.length) {
+    throw new Error(damaged.join(', ') + (damaged.length > 1 ? ' are' : ' is') +
+      ' damaged, and the game can freeze on it. Get a clean copy, or leave it out.');
+  }
+  return entries;
 }
 
 export async function writeZip(entries, write, signal, onFile, onBytes) {

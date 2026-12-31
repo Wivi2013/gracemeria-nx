@@ -15,6 +15,28 @@ function packageFile(name, { titleId = AC6, contentType = DLC, magic = 'LIVE', s
   bytes.fill(7, size - 16);
   return new File([bytes], name);
 }
+const sha1 = async (bytes) => new Uint8Array(await crypto.subtle.digest('SHA-1', bytes));
+// A package of made-up blocks with the hash tables a real one has: table, 170 blocks, table of tables, table, the rest.
+async function hashedPackage(name, blocks, { damage = [], title = 'TEST PACK' } = {}) {
+  const file = packageFile(name), head = new Uint8Array(await file.arrayBuffer()), view = new DataView(head.buffer);
+  view.setUint32(0x340, 0x971A);
+  [...title].forEach((c, i) => view.setUint16(0x411 + 2 * i, c.charCodeAt(0)));
+  head[0x379 + 2] = 1;
+  view.setUint32(0x379 + 0x1C, blocks);
+  const parts = [head];
+  for (let first = 0; first < blocks; first += 170) {
+    const table = new Uint8Array(0x1000), data = [];
+    for (let i = first; i < Math.min(first + 170, blocks); i++) {
+      const block = new Uint8Array(0x1000).fill(i % 251);
+      table.set(await sha1(block), (i - first) * 24);
+      if (damage.includes(i)) block[99] ^= 4;
+      data.push(block);
+    }
+    if (first === 170) parts.push(new Uint8Array(0x1000));
+    parts.push(table, ...data);
+  }
+  return new File(parts, name);
+}
 const failure = (promise) => promise.then(() => 'no error', (error) => error.message);
 async function bytesOf(entry) {
   const parts = [];
@@ -56,6 +78,16 @@ await run({
   },
   async 'two packages of one name'() {
     equal(await failure(readDlc([packageFile('PACK'), packageFile('pack')])), 'Two DLC packages are named pack.');
+  },
+  async 'damaged packages are refused by name'() {
+    const refused = (which) => `${which} damaged, and the game can freeze on it. Get a clean copy, or leave it out.`;
+    equal((await readDlc([await hashedPackage('GOOD', 400)])).length, 1);
+    for (const block of [0, 169, 170, 399]) {
+      equal(await failure(readDlc([await hashedPackage('GOOD', 400), await hashedPackage('BAD', 400, { damage: [block] })])),
+        refused('TEST PACK (BAD) is'));
+    }
+    const whole = await hashedPackage('SHORT', 400);
+    equal(await failure(readDlc([new File([whole.slice(0, whole.size - 1)], 'SHORT')])), refused('TEST PACK (SHORT) is'));
   },
   async 'another icon leaves the rest of the program alone'() {
     const first = new Uint8Array(500).fill(1), second = new Uint8Array(1234).fill(2);
@@ -99,10 +131,18 @@ await run({
       const { openAsBlob, readdirSync, statSync } = await import('node:fs');
       const folder = process.argv[2], names = readdirSync(folder);
       const files = await Promise.all(names.map(async (name) => new File([await openAsBlob(`${folder}/${name}`)], name)));
-      const entries = await readDlc(files);
-      equal(entries.length, names.length);
-      entries.forEach((entry, i) => equal(entry.size, statSync(`${folder}/${names[i]}`).size));
-      console.log(`      ${names.length} packages`);
+      const damaged = [];
+      for (const file of files) {
+        const message = await failure(readDlc([file]));
+        if (message === 'no error') continue;
+        equal(message.includes(' is damaged, '), true);
+        damaged.push(file);
+        console.log(`      ${message}`);
+      }
+      const clean = files.filter((file) => !damaged.includes(file)), entries = await readDlc(clean);
+      equal(entries.length, clean.length);
+      entries.forEach((entry, i) => equal(entry.size, statSync(`${folder}/${clean[i].name}`).size));
+      console.log(`      ${clean.length} good packages, ${damaged.length} damaged`);
     },
   },
 });
